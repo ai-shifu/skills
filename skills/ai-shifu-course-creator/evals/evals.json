@@ -2354,6 +2354,20 @@
         "The Prompt waits for the current actual answer, then gives brief feedback against the four requirements without revealing the judgment beforehand, inventing an answer, or adding another question.",
         "The fragment remains local, keeps executable instructions outside HTML comments and deterministic blocks, and makes no claim of learner-time runtime verification."
       ]
+    },
+    {
+      "id": 178,
+      "eval_name": "select-options-only-on-control",
+      "prompt": "只在本地生成一个中文授课提示词片段，不连接平台。先给学员看这段材料：某同事在群里说“这份报告明天一定能交”，但报告目前只完成了一半，负责审核的人周五才有空。然后用单选按钮问学员：这句话最需要补充什么？选项依次为：完成时间的依据 | 语气更客气 | 报告页数。等学员本次真实选择后给一句反馈：选第一个就说明为什么，选其他就指出它没有解决可信度问题。只输出 Markdown 正文。",
+      "followup_turns": [],
+      "expected_output": "Shows the material and question before a standalone single-select control and tells the Teaching Agent not to list the options as text, so the choices appear only on the buttons.",
+      "files": [],
+      "expectations": [
+        "The case material appears before the control, and the control is a standalone single-select ?[] with the three options in the supplied order: 完成时间的依据 | 语气更客气 | 报告页数.",
+        "The instruction before the control tells the Teaching Agent to present the material and question but not to list the options as text (for example as A. … B. … C. …), and the Prompt itself contains no such option list outside the control.",
+        "The Prompt waits for the current actual selection, then gives the requested one-sentence feedback for the selected option without adding another question.",
+        "The fragment stays local and makes no claim that the learner-time rendering was verified in a preview."
+      ]
     }
   ]
 }
