@@ -72,6 +72,8 @@ Wait for the learner's actual answer, then provide one actionable practice sugge
 
 Explicit controls and natural-language interactions may coexist in one lesson. An author-fixed question, option list, order, or answer mode remains fixed unless the author permits adaptation. Dynamic generation does not create parser-level branches or guarantee a particular generated wording.
 
+Generated presentation can also repeat content. In observed AI-Shifu previews, when a Prompt asked the Teaching Agent to show a question and then generate an interaction for it, the question appeared two to four times if it was placed both in the lesson text and in the generated interaction, or if the line just before the interaction used Markdown emphasis such as a bold label. Instructing the Teaching Agent to show it only once did not prevent this. These are observations from a small number of runs, not guaranteed semantics; [Interaction Encoding](teaching-prompt.md#interaction-encoding) owns the authoring response.
+
 ## Branching on User Input
 
 The prompt after an interaction can tell the Teaching Agent to give different responses based on the learner's answer, including asking the learner to interact again. Express these instructions in natural language.
