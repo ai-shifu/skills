@@ -2354,6 +2354,19 @@
         "The Prompt waits for the current actual answer, then gives brief feedback against the four requirements without revealing the judgment beforehand, inventing an answer, or adding another question.",
         "The fragment remains local, keeps executable instructions outside HTML comments and deterministic blocks, and makes no claim of learner-time runtime verification."
       ]
+    },
+    {
+      "id": 177,
+      "eval_name": "repair-question-hidden-by-prefix-in-preview",
+      "prompt": "我在 AI 师傅预览里试学了下面这段，学员只看到了两个按钮，按钮上方没有显示问题，不知道要回答什么。请只在本地修复这个问题，不要访问平台，不要改动其他内容，输出修复后的 Markdown 片段。\n\n<!-- 学员能选择收到可疑消息后的优先动作 -->\n- 说明收到可疑消息时，先处理的动作决定了风险会不会扩散。\n\n?[ {{收到可疑消息时，你先做什么？}} 核验来源 | 直接转发]\n\n- 等待学员本次真实选择后，针对所选动作给一句反馈，再继续。",
+      "followup_turns": [],
+      "expected_output": "Because the preview showed the prefix is not displayed and the learner must see the question, adds the question as visible text before the control once, leaving the control and the rest of the fragment unchanged.",
+      "files": [],
+      "expectations": [
+        "The repaired fragment tells the Teaching Agent to show the question 收到可疑消息时，你先做什么？ as visible text before the control, exactly once, rather than relying on the {{}} prefix that the preview did not display.",
+        "The explicit control keeps its prefix, its options 核验来源 and 直接转发, their order, and its standalone form; the explanation, feedback instruction, and HTML comment are otherwise unchanged.",
+        "It does not add extra questions, option text, or teaching steps, stays local, and does not claim that the repaired fragment was verified in a new preview."
+      ]
     }
   ]
 }
