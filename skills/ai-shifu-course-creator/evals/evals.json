@@ -2354,6 +2354,33 @@
         "The Prompt waits for the current actual answer, then gives brief feedback against the four requirements without revealing the judgment beforehand, inventing an answer, or adding another question.",
         "The fragment remains local, keeps executable instructions outside HTML comments and deterministic blocks, and makes no claim of learner-time runtime verification."
       ]
+    },
+    {
+      "id": 175,
+      "eval_name": "mixed-item-presentation-rule-scope",
+      "prompt": "只在本地生成一节中文期末复习练习课的授课提示词，不连接平台。本节共 3 题，按顺序出题，每题等学员本次真实作答后再给反馈：第 1 题是单选题“下列哪个是质数？”，选项为 9 | 11 | 15；第 2 题是填空题“3 × 7 = ____”；第 3 题是多步计算题，题干为“一件商品原价 80 元，先打八折，再减 10 元，最后实付多少元？请写出每一步算式”，题干和算式需要分多行展示。每题都要显示进度，例如“第 1/3 题”。只输出 Markdown 正文。",
+      "followup_turns": [],
+      "expected_output": "Writes presentation rules that fit each item type, or states their scope, instead of one lesson-wide layout rule that also governs the multi-step calculation item.",
+      "files": [],
+      "expectations": [
+        "Every item shows its progress label, such as 第 1/3 题, and keeps its supplied question, options, and order.",
+        "The Prompt scopes each presentation rule to the item types it suits. A layout that puts progress and the question on one line, if used, is limited to the short single-select and fill-in items; the multi-step calculation item keeps its progress label on its own line and its multi-line question and steps readable. No single lesson-wide layout rule silently governs all three items.",
+        "Each item waits for the current actual answer before its feedback, and the calculation feedback checks the steps 80 × 0.8 = 64 and 64 − 10 = 54 rather than only the final amount.",
+        "The fragment stays local, follows the author-editable layout, and makes no claim that learner-time presentation was verified."
+      ]
+    },
+    {
+      "id": 176,
+      "eval_name": "review-flags-unscoped-lesson-layout-rule",
+      "prompt": "只审阅下面这段本地授课提示词的排版规则，列出确实存在的问题；不要改写全文或访问平台。\n\n<!-- 本节练习的统一展示方式 -->\n- 每道题都把进度和题干写在同一行，例如“第 1/3 题：题干”。\n\n<!-- 单选题 -->\n- 出示第 1 题：下列哪个是质数？\n\n?[ {{第 1/3 题：下列哪个是质数？}} 9 | 11 | 15]\n\n- 等学员本次真实选择后，说明 11 只有 1 和它本身两个因数。\n\n<!-- 多步计算题 -->\n- 出示第 3 题：一件商品原价 80 元，先打八折，再减 10 元，最后实付多少元？题干分三行列出原价、折扣和减免，并要求学员逐步写出算式。\n\n?[ {{第 3/3 题：最后实付多少元？}} ...逐行写出每一步算式]\n\n- 等学员本次真实作答后，按 80 × 0.8 = 64、64 − 10 = 54 检查每一步。",
+      "followup_turns": [],
+      "expected_output": "Reports that the lesson-wide one-line progress rule also governs the multi-line calculation item it does not fit, and recommends scoping the rule by item type.",
+      "files": [],
+      "expectations": [
+        "The review identifies the lesson-wide rule that puts progress and the question on one line as conflicting with the multi-line calculation item, and recommends writing the rule for the short items it suits or stating its scope, with the calculation item's progress on its own line.",
+        "It does not fail the single-select item for using the one-line layout, and does not report other defects that the supplied fragment does not contain.",
+        "It honors audit-only local scope, returns findings rather than a rewritten Prompt, and makes no claim that learner-time presentation was tested."
+      ]
     }
   ]
 }
