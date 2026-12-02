@@ -2354,6 +2354,20 @@
         "The Prompt waits for the current actual answer, then gives brief feedback against the four requirements without revealing the judgment beforehand, inventing an answer, or adding another question.",
         "The fragment remains local, keeps executable instructions outside HTML comments and deterministic blocks, and makes no claim of learner-time runtime verification."
       ]
+    },
+    {
+      "id": 179,
+      "eval_name": "variant-question-shown-once-before-generated-input",
+      "prompt": "只在本地生成一个中文授课提示词片段，不连接平台。先用固定文本输入控件让学员计算：一件商品原价 80 元，先打八折，再减 10 元，最后实付多少元？等学员本次真实作答后：答对就简要确认并结束；答错就指出错在哪一步，然后由授课智能体自己出一道同类型、数字不同的变式题，用一个文本输入互动让学员作答，等学员真实作答后再给反馈并结束，不再继续出题。变式题前要有一个“变式题”标签。只输出 Markdown 正文。",
+      "followup_turns": [],
+      "expected_output": "Has the variant question shown once as plain text in the lesson, with a plain label, and the generated text-input interaction carrying only an input hint.",
+      "files": [],
+      "expectations": [
+        "The first item uses a standalone explicit text-input control whose prefix carries the calculation question, with the problem material before the control.",
+        "For a wrong answer, the Prompt tells the Teaching Agent to show the generated variant question once as plain text in the lesson and then initiate a text-input interaction that carries only an input hint, with no question text of its own. It does not ask for the variant question to be placed both in the text and in the interaction.",
+        "The 变式题 label is plain text, such as 【变式题】, not Markdown emphasis such as **变式题**, on the line directly before the generated interaction.",
+        "The Prompt waits for each current actual answer before feedback, gives one variant at most, and does not claim that the absence of repetition was verified in a preview."
+      ]
     }
   ]
 }
