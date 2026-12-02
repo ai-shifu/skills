@@ -52,7 +52,7 @@ An explicit control can carry its learner-facing question or response task, or a
 
 The question or response task inside the prefix has an upper limit of 200 characters, counting punctuation and spaces.
 
-The prefix associates the answer with that question or response task; the response controls retain their existing selection and input semantics. Automatic [course memory](#memory) still records all learner input, including input without this prefix. Authoring requirements for filling the question or response task belong to [Interaction Encoding](teaching-prompt.md#interaction-encoding).
+The prefix associates the answer with that question or response task; the response controls retain their existing selection and input semantics. Automatic [course memory](#memory) still records all learner input, including input without this prefix. The syntax does not guarantee that the prefix is displayed to the learner as visible text: in observed AI-Shifu previews, learners saw only question text the Teaching Agent printed itself. Authoring requirements for filling the question or response task belong to [Interaction Encoding](teaching-prompt.md#interaction-encoding).
 
 ### Natural-Language Interactions
 
