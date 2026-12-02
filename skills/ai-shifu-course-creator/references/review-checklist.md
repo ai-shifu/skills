@@ -29,6 +29,7 @@ Observable criteria for the artifacts and scope actually available. Use `pass`, 
 - In audit-only existing content, comment and layout normalization is `not-assessed`; do not reformat or add comments. Continue checking observable syntax and runtime behavior.
 - Syntax-owned structures and immutable source content retain their required form and scope in any layout. Required runtime content remains complete outside source-only comments.
 - Pure classroom slides retain their intended instructor-paced behavior; explicit text-only constraints contain no visual instructions. Chosen visuals have a defined purpose and suitable medium or unfolding under [visual-text coordination](teaching-design.md#visual-text-coordination), rather than padding length. General slide presentation requirements belong in the Course Prompt.
+- In a lesson that mixes item or activity types, each presentation rule is written for the types it suits or states its scope under [Lesson Materialization](teaching-prompt.md#lesson-materialization). A lesson-wide layout rule that imposes an unsuitable layout on another type fails.
 
 ## Personalization
 
