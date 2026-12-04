@@ -39,6 +39,19 @@ The interaction body is interpreted as follows:
 
 The first separator determines selection mode: `|` represents one selected value and `||` represents multiple selected values. The token `...` marks a free-text entry field, and the text immediately after it is the rendered input hint.
 
+### Backslash Escapes
+
+Use `\?[Continue]` in ordinary prompt text to keep the example from opening an interaction.
+
+Inside `?[...]`, prefix a literal `|`, `/`, `.`, or `]` with `\` in option labels, option values, and input hints. The parser skips escaped characters when looking for delimiters and removes the escaping backslash from the resulting text.
+
+- `?[A\|B | C]` gives two single-select options, `A|B` and `C`.
+- `?[A\|\|B || C]` gives two multi-select options, `A||B` and `C`.
+- `?[https:\/\/example.com | Skip]` keeps the full URL `https://example.com` as the first option.
+- `?[Wait\.\.\. | Retry\] now]` gives two options, `Wait...` and `Retry] now`.
+
+Ordinary periods and lone slashes can be written directly. Backslashes before other characters stay literal inside the control, as in the LaTeX command `\pi`.
+
 ### Question Prefix
 
 An explicit control can carry its learner-facing question or response task, or a concise summary of it, in a prefix immediately after `?[`, before the options or input hint:
