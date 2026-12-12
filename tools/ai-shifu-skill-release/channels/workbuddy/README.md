@@ -30,7 +30,7 @@ Agent 型（单专家）
 
 | 技能名 | 说明 |
 | --- | --- |
-| `ai-shifu-course-creator` | AI 师傅课程制作核心技能，按教学设计、MarkdownFlow 表达、CLI 操作三类提供能力，由智能体按任务自主组合 |
+| `ai-shifu-course-creator` | AI 师傅课程制作核心技能，按教学设计、MarkdownFlow 表达、已连接的课程工具三类提供能力，由智能体按任务自主组合 |
 | `ai-shifu-learning-report` | 复用课程创作器的数据分析能力，为单门课程生成脱敏 JSON 和可打印 HTML 学习报告 |
 
 ## 使用示例

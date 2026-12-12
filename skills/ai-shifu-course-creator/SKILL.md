@@ -36,7 +36,7 @@ These are teaching-design decisions, not additional upload or publication approv
 
 ## Capabilities
 
-Capabilities fall into three categories: **teaching design**, **expressing that design in MarkdownFlow**, and **operating the CLI**. These categories describe responsibilities, not execution phases. Use one alone, combine them, or revisit them in any useful order. Inputs describe useful starting points, not mandatory upstream outputs.
+Capabilities fall into three categories: **teaching design**, **expressing that design in MarkdownFlow**, and **operating on platform courses**. These categories describe responsibilities, not execution phases. Use one alone, combine them, or revisit them in any useful order. Inputs describe useful starting points, not mandatory upstream outputs.
 
 ### Teaching Design
 
@@ -67,13 +67,13 @@ Make the intended teaching behavior executable in Teaching Prompts and Course Pr
 | Express lesson images | Teaching intent, authoritative asset URLs and metadata | Correct image embedding or HTML-view instructions. [Image authoring](references/image-authoring.md) |
 | Review Prompt expression | One Prompt or selected artifacts | Scoped findings and repairs for runtime syntax, memory use, comments, layout, and artifact contracts. [Review](references/course-review.md), [checks](references/review-checklist.md) |
 
-### Operate the CLI
+### Operate on Platform Courses
 
-Use deterministic commands for local course files, platform access and changes, and observed course data. Existing Prompts and directories can be used directly without redoing teaching design or Prompt authoring. The [CLI reference](references/cli/cli-reference.md) owns command mechanics; the [course-directory specification](references/cli/course-directory-spec.md) owns recognized files, build precedence, and import format.
+Use [platform access](references/platform-access.md) when the selected operation needs online access. Existing Prompts and directories can be used directly without redoing teaching design or Prompt authoring. The [course-directory specification](references/cli/course-directory-spec.md) owns recognized files, build precedence, and import format.
 
 | Capability | Useful inputs | Result and guidance |
 | --- | --- | --- |
-| Establish platform access | Selected service/profile and existing authorization | Verified access and recoverable browser authorization when needed. [Authentication](references/authentication.md) |
+| Establish platform access | Selected service, account and existing authorization | Verified access through the selected interface. [Platform access](references/platform-access.md) |
 | Identify an existing course | BID or title and selected platform context | Unique target or an explicit unresolved result. [Course target](references/course-lookup.md) |
 | Upload lesson images | Image assets, informative alt text, and selected platform context | Real resource URLs and provenance records for later embedding. [Image upload](references/cli/cli-reference.md#image-upload), [asset handling](references/image-authoring.md) |
 | Synchronize existing content | Existing course and local edits/directory | Pull, divergence inspection, version-protected writes, and conflict convergence. [Course sync](references/course-sync.md) |
@@ -81,7 +81,7 @@ Use deterministic commands for local course files, platform access and changes, 
 | Manage and publish a course | Resolved course and requested operation | Metadata, structure, access, avatar, Listen Mode, publication, preview, or archive changes. [Course management](references/course-management.md) |
 | Analyze course data | Course/question, dimensions, and time range | Queries and readable, privacy-respecting findings, including learner profile distributions. [Analytics](references/analytics/guide.md) |
 
-Shared references support the relevant category: [authoring-contracts.md](references/authoring-contracts.md) defines optional author controls and artifact consistency; [source-preservation.md](references/source-preservation.md) defines exact-source decisions. An image's teaching purpose, MarkdownFlow representation, and CLI upload are separate actions even when they share a reference. Review likewise applies the criteria for the requested design, expression, or platform result.
+Shared references support the relevant category: [authoring-contracts.md](references/authoring-contracts.md) defines optional author controls and artifact consistency; [source-preservation.md](references/source-preservation.md) defines exact-source decisions. An image's teaching purpose, MarkdownFlow representation, and upload are separate actions even when they share a reference. Review likewise applies the criteria for the requested design, expression, or platform result.
 
 Design-only work, explicit local-only authoring, read-only content review, and standalone builds do not require platform access; invoke authentication when a selected platform operation needs it. Analytics may inform a later teaching decision when relevant, but querying data does not itself request a course rewrite.
 

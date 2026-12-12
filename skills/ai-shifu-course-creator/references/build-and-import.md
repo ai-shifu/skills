@@ -1,46 +1,27 @@
 # Course Build and Import
 
-Build a local import payload, create a new platform draft from it, or verify an imported draft. The agent chooses the capabilities needed for the user's request. These operations consume course artifacts; they do not prescribe how to author them.
-
-## Related Guidance
-
-- `../SKILL.md` owns automatic platform updates and the full-course completion default. Apply that policy to a new-course task without turning these capabilities into mandatory authoring phases.
-- `cli/course-directory-spec.md` defines directory layout, build precedence, and synchronized local state; `cli/cli-reference.md#bulk-import` defines build and import commands.
-- `language-policy.md#language-audit` defines source and payload language checks.
-- Use `authentication.md` when a platform operation needs access. Local builds need no authentication.
-- `course-management.md#operations` covers selected attributes and publication; `course-management.md#publication-verification` covers publication proof.
+Use [platform access](platform-access.md) to select the online interface. Build and inspect the same import payload before choosing the interface's write calls. The entry Skill owns the requested completion outcome and course management owns publication verification.
 
 ## Build Import Payload
 
-**Input:** a course directory conforming to `cli/course-directory-spec.md`, with the lesson files and course artifacts needed for the requested result. A complete authored course includes a completed `course-prompt.md` and learner-facing description under [authoring-contracts.md#artifact-invariants](authoring-contracts.md#artifact-invariants). For a standalone or narrower build/import request, a missing description retains the CLI's empty-description fallback unless the author requested non-empty listing copy.
+Use a [course directory](cli/course-directory-spec.md) containing the lesson files and course artifacts needed for the requested result. A complete authored course includes a Course Prompt and learner-facing description under [artifact invariants](authoring-contracts.md#artifact-invariants). A narrower import can use an empty description when the author has supplied none.
 
-Run `build --course-dir <dir>` to generate `<dir>/shifu-import.json`. Inspect the effective title, description, Course Prompt, structure, lesson bodies, and interaction syntax in that payload against the source artifacts. Apply `language-policy.md#language-audit` to both the source files and generated payload. A failing payload must be repaired before import.
-
-Keep the inspected payload as the input to import. If source edits, configuration, build overrides, or another build change its effective content, inspect the resulting payload before import.
-
-**Output:** the generated payload path and the checks actually performed. Building or previewing a file does not create a platform course.
+Build the local import JSON with the selected interface's local build command. Check the effective title, description, Course Prompt, ordered outline, and every lesson body against the source. Titles must be nonblank, bodies and any supplied Course Prompt must be text, outline IDs must be unique when present, and each parent ID must identify a top-level item in the payload. Apply the [language audit](language-policy.md#language-audit). Inspect the new payload again if it changes before import.
 
 ## Import a New Course
 
-**Input:** explicit new-course intent, a valid import payload, and access to the intended platform context. A same-title course does not change new-course intent; do not run duplicate-title lookup merely to import a new course.
+Use a validated payload and explicit new-course intent. A similar title does not invalidate that intent. If an earlier create returned no definitive result, resolve whether the intended draft already exists before retrying.
 
-- Run `import --new --json-file <dir>/shifu-import.json` on the inspected payload file and capture the returned Shifu BID. Do not rebuild or replace that file between inspection and import. Run `pull <shifu_bid> --course-dir <dir>` to establish the synchronized revision before a later management write using that directory.
-- The CLI also supports `import --new --course-dir <dir>`, which rebuilds the payload and immediately writes it to the platform before seeding synchronization state. It provides no pre-import inspection checkpoint. Use the separate build and `--json-file` form for this new-course capability so the actual imported payload is the one inspected.
-- `import --new` creates a draft and does not publish it. If a later operation fails, keep the returned BID and resume the outstanding work instead of creating another course.
-- Preserve local artifacts when authentication or import cannot complete, and report the actual partial result.
+1. Create a draft and retain its exact Shifu BID.
+2. Apply the title, description, and any supplied Course Prompt. Preserve omitted settings.
+3. Apply the source outline in order, chapters before their lessons. When the interface creates a default outline, replace only the new draft's default items, children before parents. Replacing an existing draft's outline requires an explicit replacement request and a recoverable export.
+4. Save each supplied lesson body without changing its authored MarkdownFlow. Use the observed revision for calls that update an existing lesson. If a step fails, read the current draft, keep the same BID, and resume from the last verified state.
+5. Read back the draft and establish its [editing baseline](course-sync.md#pull-before-editing) before a later content edit. A requested draft stays unpublished.
 
-**Output:** the new Shifu BID, imported lesson count, CLI-returned preview/editor links, and synchronization status. The agent remains responsible for the user-requested endpoint under `../SKILL.md`; import success alone does not establish that endpoint.
+The CLI's bulk-import command applies these stages as one draft import. Its reference explains why an inspected JSON file should be passed to the command. The MCP reference maps the stages to individual tools.
 
 ## Verify Imported Draft
 
-**Input:** the imported Shifu BID and the source course directory.
+Use the resulting Shifu BID to read the title, description, outline, lesson count and titles. Compare the saved Course Prompt with the source. Read every imported Teaching Prompt by its returned outline BID and compare its body with the inspected payload.
 
-- Run `show <shifu_bid>` and compare the platform title, description, chapter structure, lesson count, and lesson titles with the local artifacts.
-- Run `export <shifu_bid>` and compare the exported Course Prompt with `course-prompt.md`.
-- For each lesson, use its returned `outline_bid` with `show <shifu_bid> <outline_bid>` to compare the deployed Teaching Prompt and interaction syntax with the local file.
-
-**Output:** verified matches, discrepancies, and any checks that could not run. These checks verify the platform draft; use the publication capability for public learner access.
-
-## Result and Handoff
-
-Report the course directory, exact Shifu BID when created, imported lesson count, operations actually executed, and verification results. Apply `session-controls.md#course-admin-handoff` when the requested task and its verification complete. Internal capability calls do not each trigger a separate browser handoff.
+Report the local artifact, course BID, lesson count and checks actually completed. Provide the preview and editor links from the selected site. Use [course management](course-management.md#publication-verification) for a requested publication and apply the [handoff](session-controls.md#course-admin-handoff) when the requested work is complete.

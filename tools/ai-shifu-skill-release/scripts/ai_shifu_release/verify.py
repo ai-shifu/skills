@@ -21,6 +21,10 @@ from ai_shifu_release.artifacts import (
     zip_subtree_contents,
 )
 from ai_shifu_release.channels.doubao import verify_doubao_artifact
+from ai_shifu_release.channels.workbuddy_mcp import (
+    selected_skill_contents,
+    validate_connection,
+)
 from ai_shifu_release.channels.workbuddy import (
     skill_names,
     validate_workbuddy_package_contents,
@@ -63,6 +67,8 @@ def verify_channel_artifact(
     skill: dict,
     canonical: dict[str, bytes],
     source_commit: str,
+    *,
+    expert_version: str | None = None,
 ) -> list[str]:
     expected_overrides = channel_frontmatter_overrides(
         channel, skill["name"], skill["display_name"]
@@ -100,15 +106,28 @@ def verify_channel_artifact(
         if marker not in embedded_root:
             raise ValueError("workbuddy embedded skill root is invalid")
         package_root = embedded_root.split(marker, 1)[0]
-        expected_root = f"workbuddy-ai-shifu-{skill['version']}"
+        version = expert_version or skill["version"]
+        expected_root = f"workbuddy-ai-shifu-{version}"
         if package_root != expected_root:
             raise ValueError("workbuddy archive root mismatch")
         package_contents = zip_subtree_contents(archive, package_root)
-        validate_workbuddy_package_contents(package_contents, skill["version"])
+        validate_workbuddy_package_contents(package_contents, version)
         plugin = json.loads(package_contents[".codebuddy-plugin/plugin.json"])
+        uses_mcp = (
+            artifact.get("transport") == "mcp-oauth"
+            or "mcpServers" in plugin.get("dependencies", {})
+            or ".mcp.json" in package_contents
+        )
+        if uses_mcp:
+            validate_connection(
+                package_contents, plugin, expected_url=artifact.get("mcp_url", "")
+            )
+            expected = selected_skill_contents(expected)
         names = skill_names(plugin)
         companions = artifact.get("companion_skills", {})
-        if skill["name"] not in names or set(companions) != set(names) - {skill["name"]}:
+        if skill["name"] not in names or set(companions) != set(names) - {
+            skill["name"]
+        }:
             raise ValueError("workbuddy companion skill records mismatch")
         for name, record in companions.items():
             root = f"{package_root}/skills/{name}"
@@ -126,7 +145,9 @@ def verify_channel_artifact(
             if not isinstance(source_files, dict) or "SKILL.md" not in source_files:
                 raise ValueError(f"workbuddy {name} source file manifest is missing")
             if actual_files != source_files:
-                raise ValueError(f"workbuddy {name} source file differs from GitHub source")
+                raise ValueError(
+                    f"workbuddy {name} source file differs from GitHub source"
+                )
         skill_prefix = embedded_root[len(package_root) + 1 :] + "/"
         archive_contents = {
             name[len(skill_prefix) :]: content

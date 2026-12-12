@@ -2,11 +2,11 @@
 
 Understand, upload, compose, embed, and validate image assets used by Teaching Prompts. Load this file only for tasks that actually use image assets.
 
-The agent chooses an image's teaching purpose under teaching design, expresses its presentation under MarkdownFlow, and invokes CLI upload when a resource URL is needed. These are separate actions; use only the parts needed by the task.
+The agent chooses an image's teaching purpose under teaching design, expresses its presentation under MarkdownFlow, and invokes the selected upload capability when a resource URL is needed. These are separate actions; use only the parts needed by the task.
 
 Teacher avatars are platform metadata rather than Teaching Prompt image assets. Route avatar work to `course-management.md` and do not add it to `assets/image-manifest.json`.
 
-Runtime image forms are defined in [markdownflow-syntax.md](markdownflow-syntax.md#images). Upload mechanics and provenance are defined in [image upload](cli/cli-reference.md#image-upload) and [assets](cli/course-directory-spec.md#assets). Use [source preservation](source-preservation.md) for selected immutable image text or ordering, and [authentication](authentication.md) when an upload needs platform access.
+Runtime image forms are defined in [MarkdownFlow syntax](markdownflow-syntax.md#images). Use the tool reference selected by [platform access](platform-access.md) for uploads and the [asset specification](cli/course-directory-spec.md#assets) for provenance. Apply [source preservation](source-preservation.md) to immutable image text or ordering.
 
 ## Asset Intake
 
@@ -15,9 +15,9 @@ Understand every image before choosing its lesson, position, or alt text:
 - If the image is visible, identify in one sentence the concept, relation, or example it conveys.
 - If only an opaque path or URL is available, ask the author for a one-sentence description or a semantically meaningful filename. Do not guess from an opaque filename.
 
-When the user's task permits platform access and an upload is needed, complete `authentication.md` at this boundary, then upload local or remote assets with `shifu-cli.py upload-image`, always passing `--course-dir` and an informative `--alt`. An upload needs neither a course BID nor a title lookup or course creation. Use the exact resource URL returned by the selected deployment and the stored manifest record as the authoritative asset identity. If authentication or upload is deferred or fails, preserve local assets and report the blocked image and missing resource URL to the caller; do not fabricate a URL or pass Image Output Validation.
+When the user's task permits platform access and an upload is needed, establish access through the selected interface. Upload the local or remote asset, and record the returned URL and informative alt text in the course directory's image manifest. An upload needs neither a course BID nor a title lookup or course creation. Use the exact resource URL returned by the selected deployment and the stored manifest record as the authoritative asset identity. If authentication or upload is deferred or fails, preserve local assets and report the blocked image and missing resource URL to the caller; do not fabricate a URL or pass Image Output Validation.
 
-For explicitly local artifact-only work where upload is excluded, do not call `upload-image`. Use the authoritative URL and metadata supplied by the source record instead. Report an unresolved image dependency when that record lacks the remote URL, informative alt, or another field required by the selected image form; never invent a missing value from a filename.
+For explicitly local artifact-only work where upload is excluded, keep image handling local. Use the authoritative URL and metadata supplied by the source record instead. Report an unresolved image dependency when that record lacks the remote URL, informative alt, or another field required by the selected image form; never invent a missing value from a filename.
 
 ## Image Composition
 

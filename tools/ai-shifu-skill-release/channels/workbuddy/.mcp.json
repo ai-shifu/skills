@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "ai-shifu": {
+      "type": "http",
+      "url": "__PRODUCTION_MCP_URL__",
+      "x-workbuddy": {
+        "displayName": {"zh":"AI 师傅课程","en":"AI-Shifu Courses"},
+        "description": {"zh":"查询、创作和发布自己的课程，分析课程学习情况。","en":"Manage your courses, publish drafts and review learning analytics."},
+        "icon": "./avatars/expert.png",
+        "auth": {"type":"oauth"}
+      }
+    }
+  }
+}

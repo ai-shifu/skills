@@ -17,7 +17,7 @@ class CourseAnalyticsTests(unittest.TestCase):
         recipe = recipes.split("### Recipe 15 —", 1)[1].split("\n## ", 1)[0]
         queries = [
             json.loads(body)
-            for body in re.findall(r"--dsl '(\{.*?\})'", recipe, re.DOTALL)
+            for body in re.findall(r"```json\n(.*?)\n```", recipe, re.DOTALL)
         ]
         self.assertEqual(len(queries), 2, "Discover IDs before querying one distribution")
         discovery, query = queries
@@ -60,7 +60,7 @@ class CourseAnalyticsTests(unittest.TestCase):
         recipe = recipes.split("### Recipe 15 —", 1)[1].split("\n## ", 1)[0]
         _, query = [
             json.loads(body)
-            for body in re.findall(r"--dsl '(\{.*?\})'", recipe, re.DOTALL)
+            for body in re.findall(r"```json\n(.*?)\n```", recipe, re.DOTALL)
         ]
         limit = query["limit"]
         self.assertGreater(limit, 0)

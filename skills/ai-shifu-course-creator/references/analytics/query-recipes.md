@@ -1,10 +1,10 @@
 # Analytics Query Recipes
 
-Ready-to-run templates, grouped by scenario. Most examples run through `shifu-cli.py analytics-query <bid> --dsl '…'` (the DSL path); the **Credit Consumption** section is the exception — it uses `shifu-cli.py credit-detail <bid> …` (why the DSL path is unavailable: `tables.md`). Substitute `<bid>` with the actual `shifu_bid` from `shifu-cli.py list` (or from a Course Metadata recipe below). Grammar and field meanings are documented in `query-language.md` and `tables.md`.
+Query and credit-filter examples grouped by scenario. Send each example through the chosen platform interface using the verified course BID. Grammar and field meanings are documented in `query-language.md` and `tables.md`.
 
 ## Invocation Notes
 
-For DSL recipes, the bodies omit `shifu_bid` — the CLI injects it from the positional argument. For `credit-detail`, all parameters are flags on the command line; see the Credit Consumption section below for the full reference.
+The JSON bodies omit the course BID. Provide it separately. Credit detail examples show the selected filter fields.
 
 ## Contents
 
@@ -13,7 +13,7 @@ For DSL recipes, the bodies omit `shifu_bid` — the CLI injects it from the pos
 - [Progress](#progress)
 - [Orders](#orders)
 - [Ratings](#ratings)
-- [Credit Consumption](#credit-consumption-use-shifu-clipy-credit-detail)
+- [Credit Consumption](#credit-consumption-use-credit-detail)
 - [Active Learners](#active-learners)
 - [Learner Profile](#learner-profile)
 - [Per-Learner Top-N](#per-learner-top-n)
@@ -21,7 +21,7 @@ For DSL recipes, the bodies omit `shifu_bid` — the CLI injects it from the pos
 
 ## Course Metadata (resolve `shifu_bid ↔ current title`)
 
-> Whenever the user mentions a course by **title**, resolve the current `shifu_bid → title` mapping via the metadata tables **before** issuing any downstream analytics query — `shifu-cli.py list` is a draft snapshot and is not a substitute. Which row is authoritative, the draft fallback, and the historical-title phrasing rule: `tables.md` → "Course title is 'current published', not 'history'".
+> Whenever the user mentions a course by **title**, resolve the current `shifu_bid → title` mapping via the metadata tables **before** issuing any downstream analytics query — the course listing operation is a draft snapshot and is not a substitute. Which row is authoritative, the draft fallback, and the historical-title phrasing rule: `tables.md` → "Course title is 'current published', not 'history'".
 >
 > When matching by user-supplied keyword, normalize whitespace client-side (`replace(title, ' ', '')`) before comparing — the DB stores titles with whatever spacing the author used.
 
@@ -29,27 +29,27 @@ For DSL recipes, the bodies omit `shifu_bid` — the CLI injects it from the pos
 
 The most common case: the user names a course you have not previously resolved this session.
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"shifu_published_shifus",
  "where":[{"field":"title","op":"like","value":"<keyword>%"}],
  "select":["title","created_user_bid","updated_at"],
  "limit":50
-}'
+}
 ```
 
-> The keyword must be ≥ 2 non-wildcard characters (anti-enumeration guard); trailing `%` only. Returns titles for the **caller's own published courses** whose name starts with the keyword. The `<bid>` positional value is required by the CLI; pick any one of your `shifu_bid` values from `shifu-cli.py list` — the metadata query is still constrained to the caller's own rows by the auto-injected `created_user_bid` filter, but the CLI's positional argument also clamps `shifu_bid`, so for cross-course lookups you fan out one call per known `shifu_bid` and merge client-side. (Path: when the user has many courses, run Recipe 0a once per known `shifu_bid` from `list`, then aggregate.)
+> The keyword must be ≥ 2 non-wildcard characters (anti-enumeration guard); trailing `%` only. Returns titles for the **caller's own published courses** whose name starts with the keyword. The course identifier is required by the query; pick any one of your `shifu_bid` values from the course listing operation — the metadata query is still constrained to the caller's own rows by the auto-injected `created_user_bid` filter, but the selected course identifier also clamps `shifu_bid`, so for cross-course lookups you fan out one call per known `shifu_bid` and merge client-side. (Path: when the user has many courses, run Recipe 0a once per known `shifu_bid` from `list`, then aggregate.)
 
 ### Recipe 0b — Confirm the current title of a known `shifu_bid`
 
 When you already have a `shifu_bid` (from a prior list / show call) and want to verify the live name:
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"shifu_published_shifus",
  "select":["title","created_user_bid","updated_at"],
  "limit":1
-}'
+}
 ```
 
 > Returns at most one row (the current published title). Empty result = the course is not currently published; switch to Recipe 0c.
@@ -58,17 +58,17 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
 
 If Recipe 0b returns empty, the course is in draft (not yet published or unpublished). Look at the editor copy instead:
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"shifu_draft_shifus",
  "select":["title","created_user_bid","updated_at"],
  "limit":1
-}'
+}
 ```
 
 > When the published title and the draft title disagree, surface both to the user — the discrepancy usually means a recent rename that has not been republished yet.
 
-**CLI shortcut**: `shifu-cli.py find-title <keyword>` chains Recipes 0a → 0c on every course you own and prints a grouped Published / Draft-only / Historical table.
+The title search operation can perform the published, draft, and historical lookups described in Recipes 0a–0c.
 
 ## Course Overview (one-stop popularity dashboard)
 
@@ -76,39 +76,49 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
 
 Use this when the user wants a high-level snapshot of a course rather than one specific metric — the same set of numbers the admin dashboard shows (学员数 / 订单数 / 营收 / 最近活跃). Run these small queries and combine client-side; do **not** look for a single "stats" REST endpoint and do **not** open the admin dashboard in a browser — every one of these numbers comes from `analytics-query`.
 
-```bash
-# 1) Learner count (distinct learners who entered the course)
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+1) Learner count (distinct learners who entered the course)
+
+```json
+{
  "table":"learn_progress_records",
  "aggregate":[{"fn":"count_distinct","field":"user_bid","alias":"learners"}],
  "limit":1
-}'
+}
+```
 
-# 1b) Most-recent activity time (latest progress record; row-query, not max() — min/max are numeric-only)
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+1b) Most-recent activity time (latest progress record; row-query, not max() — min/max are numeric-only)
+
+```json
+{
  "table":"learn_progress_records",
  "select":["created_at"],
  "order_by":[{"field":"created_at","dir":"desc"}],
  "limit":1
-}'
+}
+```
 
-# 2) Paid order count + revenue (status = 502 paid; never use >=, it leaks refunds/pending)
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+2) Paid order count + revenue (status = 502 paid; never use >=, it leaks refunds/pending)
+
+```json
+{
  "table":"order_orders",
  "where":[{"field":"status","op":"=","value":502}],
  "aggregate":[
    {"fn":"count","alias":"orders"},
    {"fn":"sum","field":"paid_price","alias":"revenue"}],
  "limit":1
-}'
+}
+```
 
-# 3) Active (non-archived) learner count
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+3) Active (non-archived) learner count
+
+```json
+{
  "table":"shifu_user_archives",
  "where":[{"field":"archived","op":"=","value":0}],
  "aggregate":[{"fn":"count_distinct","field":"user_bid","alias":"active_learners"}],
  "limit":1
-}'
+}
 ```
 
 口径说明（present these definitions alongside the numbers so they are unambiguous):
@@ -125,20 +135,20 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
 
 ### Recipe 1 — Progress funnel
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_progress_records",
  "select":["status"],
  "group_by":["status"],
  "aggregate":[{"fn":"count_distinct","field":"user_bid","alias":"n"}],
  "limit":10
-}'
+}
 ```
 
 ### Recipe 2 — Top 20 stuck lessons
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_progress_records",
  "where":[{"field":"status","op":"=","value":602}],
  "select":["outline_item_bid"],
@@ -146,15 +156,15 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "aggregate":[{"fn":"count_distinct","field":"user_bid","alias":"stuck"}],
  "order_by":[{"field":"stuck","dir":"desc"}],
  "limit":20
-}'
+}
 ```
 
 ## Orders
 
 ### Recipe 3 — Paid buyers (price > ¥0) and revenue
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"order_orders",
  "where":[
    {"field":"status","op":"=","value":502},
@@ -163,108 +173,112 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
    {"fn":"count_distinct","field":"user_bid","alias":"buyers"},
    {"fn":"sum","field":"paid_price","alias":"revenue"}],
  "limit":1
-}'
+}
 ```
 
 ### Recipe 4 — Free-enrolment count (paid but ¥0)
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"order_orders",
  "where":[
    {"field":"status","op":"=","value":502},
    {"field":"paid_price","op":"=","value":0}],
  "aggregate":[{"fn":"count_distinct","field":"user_bid","alias":"zero_yuan"}],
  "limit":1
-}'
+}
 ```
 
 ### Recipe 5 — Order status distribution (funnel view)
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"order_orders",
  "select":["status"],
  "group_by":["status"],
  "aggregate":[{"fn":"count_distinct","field":"user_bid","alias":"n"}],
  "limit":10
-}'
+}
 ```
 
 ### Recipe 6 — Payment channel breakdown (paid orders only)
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"order_orders",
  "where":[{"field":"status","op":"=","value":502}],
  "select":["payment_channel"],
  "group_by":["payment_channel"],
  "aggregate":[{"fn":"count","alias":"orders"},{"fn":"sum","field":"paid_price","alias":"revenue"}],
  "limit":20
-}'
+}
 ```
 
 ## Ratings
 
 ### Recipe 7 — Lowest-rated lessons
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_lesson_feedbacks",
  "select":["progress_record_bid"],
  "group_by":["progress_record_bid"],
  "aggregate":[{"fn":"avg","field":"score","alias":"avg_score"},{"fn":"count","alias":"n"}],
  "order_by":[{"field":"avg_score","dir":"asc"}],
  "limit":10
-}'
+}
 ```
 
 > Each row's `progress_record_bid` must be translated to a chapter/lesson name via the two-step lookup in `tables.md` (ID Field Translation Rules).
 
-## Credit Consumption (use `shifu-cli.py credit-detail`)
+## Credit Consumption (use credit detail)
 
 > The DSL `bill_daily_usage_metrics` recipes that lived here previously are deprecated — that table is empty in production until the daily aggregation job is enabled (details: `tables.md`). Until then `credit-detail` is the only working path for credit data.
 
 ### Recipe 8 — Today's credit consumption
 
-```bash
-python3 scripts/shifu-cli.py credit-detail <bid> --start 2026-05-16 --end 2026-05-16
+```json
+{"start_date": "2026-05-16", "end_date": "2026-05-16"}
 ```
 
 Returns `summary` (total credits, distinct users / progress records, wallet creator, time range) plus `rows` (per-usage detail: created_at, user_bid, progress_record_bid, outline_item_bid, usage_type, usage_scene, provider, model, credits).
 
 ### Recipe 9 — Credits over an arbitrary date window
 
-```bash
-python3 scripts/shifu-cli.py credit-detail <bid> --start 2026-05-01 --end 2026-05-15
+```json
+{"start_date": "2026-05-01", "end_date": "2026-05-15"}
 ```
 
-`start` / `end` are inclusive ISO dates; end must be on or after start.
+`start_date` and `end_date` are inclusive ISO dates. The end date must be on or after the start date.
 
 ### Recipe 10 — Production-only spend (exclude preview / debug)
 
-```bash
-python3 scripts/shifu-cli.py credit-detail <bid> --scene 1203
+```json
+{"usage_scene": [1203]}
 ```
 
 `--scene` accepts a comma-separated subset of `{1201, 1202, 1203}` (debug / preview / production). Combine with `--start` / `--end` to scope a window.
 
 ### Recipe 11 — Teaching Agent usage vs TTS usage
 
-```bash
-# Teaching Agent only
-python3 scripts/shifu-cli.py credit-detail <bid> --usage-type 1101
+Teaching Agent only
 
-# TTS only
-python3 scripts/shifu-cli.py credit-detail <bid> --usage-type 1102
+```json
+{"usage_type": [1101]}
+```
+
+TTS only
+
+```json
+{"usage_type": [1102]}
 ```
 
 `--usage-type` accepts a comma-separated subset of `{1101, 1102}`.
 
 ### Recipe 12 — Pagination for large windows
 
-```bash
-python3 scripts/shifu-cli.py credit-detail <bid> --start 2026-05-01 --limit 200 --offset 200
+```json
+{"start_date": "2026-05-01", "limit": 200, "offset": 200}
 ```
 
 `--limit` caps at 1000; the `summary` block always reflects the full filtered set regardless of paging.
@@ -312,13 +326,13 @@ Pseudo-shape:
 
 ### Recipe 14 — Active learner count
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"shifu_user_archives",
  "where":[{"field":"archived","op":"=","value":0}],
  "aggregate":[{"fn":"count_distinct","field":"user_bid","alias":"active_n"}],
  "limit":1
-}'
+}
 ```
 
 ## Learner Profile
@@ -327,8 +341,8 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
 
 If `variable_bid` is unknown, discover the course's available IDs and learner counts internally first:
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"var_variable_values",
  "select":["variable_bid"],
  "group_by":["variable_bid"],
@@ -336,15 +350,15 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "order_by":[{"field":"variable_bid","dir":"asc"}],
  "limit":1000,
  "offset":0
-}'
+}
 ```
 
 Resolve the requested question under `tables.md` → ID Field Translation Rules. If no verified mapping is available, use the distribution query below for candidate IDs, present aggregate summaries as readable candidates such as "Distribution A / B", and ask which matches the requested question. Keep the ID mapping internal; a familiar-looking answer or the largest count does not establish the question's identity.
 
 Once the relevant ID is established, query its answer distribution:
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"var_variable_values",
  "where":[{"field":"variable_bid","op":"=","value":"<variable_bid>"}],
  "select":["value"],
@@ -353,7 +367,7 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "order_by":[{"field":"n","dir":"desc"},{"field":"value","dir":"asc"}],
  "limit":20,
  "offset":0
-}'
+}
 ```
 
 Page each field-discovery query or candidate distribution using the `limit` and `offset` fields in `query-language.md`. Start at `offset: 0` and keep all fields except `offset` unchanged. If a successful page returns exactly `limit` rows, increase `offset` by `limit` and request the next page. Stop after a successful page returns fewer rows, including an empty page. A failed request does not establish the end of results; report partial results rather than claiming a complete list or distribution.
@@ -364,8 +378,8 @@ Page each field-discovery query or candidate distribution using the `limit` and 
 
 ### Recipe 16 — Lessons completed per learner — Top N
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_progress_records",
  "where":[{"field":"status","op":"=","value":603}],
  "select":["user_bid"],
@@ -373,7 +387,7 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "aggregate":[{"fn":"count","alias":"completed_n"}],
  "order_by":[{"field":"completed_n","dir":"desc"}],
  "limit":20
-}'
+}
 ```
 
 > See the duplicate-row trap in `tables.md` — `count` on `learn_progress_records` can double-count re-taken lessons. State this caveat when presenting Top-N.
@@ -384,21 +398,21 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
 
 ### Recipe 17 — Total follow-up questions + unique questioners
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[{"field":"type","op":"=","value":321}],
  "aggregate":[
    {"fn":"count","alias":"ask_count"},
    {"fn":"count_distinct","field":"user_bid","alias":"asker_users"}],
  "limit":1
-}'
+}
 ```
 
 ### Recipe 18 — Top N most active questioners
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[{"field":"type","op":"=","value":321}],
  "select":["user_bid"],
@@ -406,13 +420,13 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "aggregate":[{"fn":"count","alias":"asks"}],
  "order_by":[{"field":"asks","dir":"desc"}],
  "limit":20
-}'
+}
 ```
 
 ### Recipe 19 — Full Q&A replay for a single lesson (audited, `limit ≤ 100`)
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[
    {"field":"type","op":"in","value":[321, 322]},
@@ -420,15 +434,15 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "select":["user_bid","generated_content","role","type","created_at"],
  "order_by":[{"field":"created_at","dir":"asc"}],
  "limit":100
-}'
+}
 ```
 
 > Returns interleaved learner questions (`type = 321, role = 2`) and Teaching Agent answers (`type = 322, role = 1`) in chronological order. Every access is audited server-side.
 
 ### Recipe 20 — All follow-up questions by one learner (raw text, `limit ≤ 100`)
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[
    {"field":"type","op":"=","value":321},
@@ -436,19 +450,19 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "select":["user_bid","generated_content","progress_record_bid","created_at"],
  "order_by":[{"field":"created_at","dir":"desc"}],
  "limit":100
-}'
+}
 ```
 
 ### Recipe 21 — Latest Teaching Agent answers (evaluate the underlying model)
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[{"field":"type","op":"=","value":322}],
  "select":["generated_content","progress_record_bid","created_at"],
  "order_by":[{"field":"created_at","dir":"desc"}],
  "limit":100
-}'
+}
 ```
 
 ### Recipe 22 — Latest follow-ups with asker identity (3-step combo)
@@ -459,14 +473,14 @@ Substitute `<N>` (default 10, ≤ 100) below; cap the user_users batch to 50 ded
 
 **Step 1 — fetch the latest N follow-up questions**
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[{"field":"type","op":"=","value":321}],
  "select":["user_bid","generated_content","progress_record_bid","outline_item_bid","position","created_at"],
  "order_by":[{"field":"created_at","dir":"desc"}],
  "limit":10
-}'
+}
 ```
 
 Each row is one question: `(user_bid, question_text, progress_record_bid, outline_item_bid, position, asked_at)`. The 4-tuple `(progress_record_bid, outline_item_bid, position, asked_at)` is what you use to pair against the matching answer below.
@@ -475,8 +489,8 @@ Each row is one question: `(user_bid, question_text, progress_record_bid, outlin
 
 Collect the distinct `progress_record_bid` values from Step 1 and pass them into `in`:
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[
    {"field":"type","op":"=","value":322},
@@ -484,7 +498,7 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
  "select":["generated_content","progress_record_bid","outline_item_bid","position","created_at"],
  "order_by":[{"field":"position","dir":"asc"}],
  "limit":100
-}'
+}
 ```
 
 > **Pairing rule (four-key, preferred)**: for each Step-1 question row with `(progress_record_bid = P, outline_item_bid = L, position = POS, asked_at = T)`, the matching answer is the Step-2 row with the same `(P, L)` and the smallest `position > POS`. The four-key tuple is what the platform stores deterministically — no time-of-day ambiguity, no race-condition surprises if two answers landed within the same second. Time-order is a **fallback** only used when `position` is missing on either side: pick the earliest Step-2 row with the same `(P, L)` and `created_at > T`. Each lesson can carry multiple Q&A turns under the same `progress_record_bid` — the `(L, POS)` pair is what distinguishes them.
@@ -493,13 +507,13 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
 
 Collect the distinct `user_bid` values from Step 1 (dedup, max 50):
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"user_users",
  "where":[{"field":"user_bid","op":"in","value":["<u-bid-1>","<u-bid-2>","..."]}],
  "select":["user_bid","nickname","user_identify"],
  "limit":50
-}'
+}
 ```
 
 Returns `(user_bid, nickname, user_identify)` rows. `nickname` is auto-redacted when it embeds a phone / email / ID; `user_identify` is always masked (phone → `138*****000`, email → `te*****@example.com`).
@@ -523,8 +537,8 @@ If the user starts from a phone number and wants to know which learner asked, ru
 
 Where are learners actually asking? Group `type = 321` by `outline_item_bid` to find which lessons drive follow-up traffic:
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
+```json
+{
  "table":"learn_generated_blocks",
  "where":[{"field":"type","op":"=","value":321}],
  "select":["outline_item_bid"],
@@ -534,7 +548,7 @@ python3 scripts/shifu-cli.py analytics-query <bid> --dsl '{
    {"fn":"count_distinct","field":"user_bid","alias":"askers"}],
  "order_by":[{"field":"asks","dir":"desc"}],
  "limit":50
-}'
+}
 ```
 
-> Translate each `outline_item_bid` to "Lesson X.Y: \<title\>" via the `shifu-cli.py show <bid>` outline cache before presenting. High-ask lessons are usually candidates for content reinforcement (more concrete examples / explicit interaction). Low-ask lessons are often either very clear _or_ skipped — cross-reference with `learn_progress_records` to tell which.
+> Translate each `outline_item_bid` to "Lesson X.Y: \<title\>" via the the course outline lookup outline cache before presenting. High-ask lessons are usually candidates for content reinforcement (more concrete examples / explicit interaction). Low-ask lessons are often either very clear _or_ skipped — cross-reference with `learn_progress_records` to tell which.

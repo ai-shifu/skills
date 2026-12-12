@@ -19,8 +19,10 @@ from support import ReleaseFixture
 REPOSITORY_ROOT = TOOL_ROOT.parents[1]
 COMMANDS = (
     "build",
+    "build-workbuddy",
     "bump",
     "verify",
+    "mcp-preview",
     "check",
     "publish",
     "manual-plan",
@@ -53,6 +55,105 @@ class ReleaseEntrypointTest(unittest.TestCase):
             text=True,
             **options,
         )
+
+    def test_workbuddy_only_release_preserves_skill_version_and_production_url(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            result = self.invoke(
+                root,
+                "build-workbuddy",
+                "--source-repo-url",
+                str(self.fixture.source_repo),
+                "--source-ref",
+                self.commit,
+                "--expert-version",
+                "3.2.1",
+                "--output",
+                str(root / "dist"),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            release = Path(result.stdout.strip())
+            report = json.loads((release / "workbuddy-release.json").read_text())
+            self.assertEqual(report["source"]["commit"], self.commit)
+            self.assertEqual(report["skill"]["version"], "1.2.3")
+            self.assertEqual(report["expert_version"], "3.2.1")
+            self.assertEqual(
+                sorted(p.name for p in (release / "artifacts").iterdir()), ["workbuddy"]
+            )
+            artifact = report["artifact"]
+            with zipfile.ZipFile(release / artifact["archive"]) as zip_file:
+                prefix = "workbuddy-ai-shifu-3.2.1/"
+                manifest = json.loads(
+                    zip_file.read(prefix + ".codebuddy-plugin/plugin.json")
+                )
+                self.assertEqual(manifest["name"], "ai-shifu")
+                self.assertEqual(manifest["version"], "3.2.1")
+                connections = json.loads(zip_file.read(prefix + ".mcp.json"))[
+                    "mcpServers"
+                ]
+                self.assertEqual(
+                    connections["ai-shifu"]["url"], "https://app.ai-shifu.cn/api/mcp"
+                )
+                self.assertIn(
+                    prefix
+                    + "skills/ai-shifu-course-creator/scripts/course_workspace.py",
+                    zip_file.namelist(),
+                )
+                self.assertNotIn(
+                    prefix + "overrides/course_workspace.py", zip_file.namelist()
+                )
+                skill_root = prefix + "skills/ai-shifu-course-creator/"
+                self.assertNotIn(skill_root + "scripts/shifu-cli.py", zip_file.namelist())
+                packaged = zip_file.read(skill_root + "SKILL.md").decode()
+                self.assertEqual(
+                    packaged.split("\n---\n", 1)[1],
+                    self.fixture.source_skill_text.split("\n---\n", 1)[1],
+                )
+                for file in ("references/platform-access.md", "references/mcp-reference.md"):
+                    self.assertEqual(
+                        zip_file.read(skill_root + file),
+                        (self.fixture.skill / file).read_bytes(),
+                    )
+
+            archive = root / "preview.zip"
+            endpoint = "https://staging.example/api/mcp"
+            result = self.invoke(
+                root,
+                "mcp-preview",
+                str(release),
+                "--endpoint",
+                endpoint,
+                "--output",
+                str(archive),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with zipfile.ZipFile(archive) as zip_file:
+                config = json.loads(zip_file.read(prefix + ".mcp.json"))
+                self.assertEqual(config["mcpServers"]["ai-shifu"]["url"], endpoint)
+            self.assertEqual(
+                hashlib.sha256(
+                    (release / artifact["archive"]).read_bytes()
+                ).hexdigest(),
+                artifact["sha256"],
+            )
+
+    def test_workbuddy_only_release_rejects_an_unmerged_commit(self):
+        unmerged = self.fixture.git("rev-parse", "feature/newer-version")
+        with tempfile.TemporaryDirectory() as temp:
+            result = self.invoke(
+                Path(temp),
+                "build-workbuddy",
+                "--source-repo-url",
+                str(self.fixture.source_repo),
+                "--source-ref",
+                unmerged,
+                "--expert-version",
+                "3.2.1",
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must be merged into main", result.stderr)
 
     def test_all_commands_show_help_from_any_working_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
