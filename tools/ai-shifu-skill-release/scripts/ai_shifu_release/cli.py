@@ -44,21 +44,28 @@ def create_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     build_command = commands.add_parser("build", help="Build all channel artifacts")
-    build_command.add_argument("--skill-name", default=SOURCE_SKILL_NAME)
-    build_command.add_argument("--output", default="dist")
-    build_command.add_argument(
-        "--source-repo-url",
-        dest="source_repo_url",
-        default=SOURCE_REPOSITORY,
-        help="Source Git repository (default: ai-shifu/skills)",
+    workbuddy_build = commands.add_parser(
+        "build-workbuddy", help="Build a WorkBuddy expert ZIP from merged source"
     )
-    build_command.add_argument(
-        "--source-ref", default=SOURCE_REF, help="main or a full source commit SHA"
-    )
-    build_command.add_argument(
-        "--expected-version",
-        default="",
-        help="Fail if source SKILL.md has another version",
+    for builder in (build_command, workbuddy_build):
+        builder.add_argument("--skill-name", default=SOURCE_SKILL_NAME)
+        builder.add_argument("--output", default="dist")
+        builder.add_argument(
+            "--source-repo-url",
+            dest="source_repo_url",
+            default=SOURCE_REPOSITORY,
+            help="Source Git repository (default: ai-shifu/skills)",
+        )
+        builder.add_argument(
+            "--source-ref", default=SOURCE_REF, help="main or a full source commit SHA"
+        )
+        builder.add_argument(
+            "--expected-version",
+            default="",
+            help="Fail if source SKILL.md has another version",
+        )
+    workbuddy_build.add_argument(
+        "--expert-version", required=True, help="WorkBuddy expert version (X.Y.Z)"
     )
 
     bump = commands.add_parser(
@@ -69,7 +76,10 @@ def create_parser() -> argparse.ArgumentParser:
         "--skill-version", default="", help="Explicit new SemVer for the skill"
     )
     bump.add_argument(
-        "--level", choices=version_bump.BUMP_LEVELS, default="", help="SemVer bump level"
+        "--level",
+        choices=version_bump.BUMP_LEVELS,
+        default="",
+        help="SemVer bump level",
     )
     bump.add_argument("--draft", action="store_true", help="Open the PR as a draft")
     bump.add_argument(
@@ -79,6 +89,14 @@ def create_parser() -> argparse.ArgumentParser:
 
     verify_command = commands.add_parser("verify", help="Verify an existing release")
     verify_command.add_argument("release_dir")
+
+    preview = commands.add_parser(
+        "mcp-preview", help="Build a local WorkBuddy test ZIP"
+    )
+    preview.add_argument("release_dir", type=Path)
+    preview.add_argument("--target", choices=("workbuddy",), default="workbuddy")
+    preview.add_argument("--endpoint", required=True)
+    preview.add_argument("--output", type=Path, required=True)
 
     check = commands.add_parser(
         "check", help="Authenticate and dry-run registry publication"
@@ -292,6 +310,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.command == "build":
         print(build.build(args))
+    elif args.command == "build-workbuddy":
+        print(build.build(args, expert_version=args.expert_version))
     elif args.command == "bump":
         print(json.dumps(version_bump.bump(args), ensure_ascii=False, indent=2))
     elif args.command == "github-release":
@@ -310,6 +330,11 @@ def main(argv: list[str] | None = None) -> None:
         print(release_notes.render_notes(snapshot))
     elif args.command == "submit-channel":
         run_channel_submission(args)
+    elif args.command == "mcp-preview":
+        from .channels.mcp_preview import build_preview
+
+        build_preview(args.release_dir, args.endpoint, args.output)
+        print(args.output)
     elif args.command == "verify":
         verify(Path(args.release_dir).expanduser().resolve())
         print("release verified")

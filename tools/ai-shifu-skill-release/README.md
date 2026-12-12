@@ -158,7 +158,29 @@ python3 scripts/release.py bump --skill-name ai-shifu-course-creator \
 
 `bump` creates a source-repository branch in a temporary clone, changes the frontmatter version without changing the skill body, pushes the branch, and opens a PR with `gh`. Release PRs follow the [version-bump title requirement](SKILL.md#upgrade-the-skill-version). It does not edit the current checkout or merge the PR. A human must merge before `build` can read the new version from remote `main`.
 
-Options include `--level major|minor|patch`, `--draft`, and `--no-pr`. With `--no-pr`, or when `gh` is missing, the branch is still pushed but PR creation is left to the operator. A channel-shell-only update still uses the primary skill version; there is no independent plugin version override.
+Options include `--level major|minor|patch`, `--draft`, and `--no-pr`. With `--no-pr`, or when `gh` is missing, the branch is still pushed but PR creation is left to the operator.
+
+## WorkBuddy-only release
+
+After the WorkBuddy packaging changes are merged into `main`, confirm the next expert version against the published and pending versions of the existing expert. From this tool directory, build the ZIP at the approved source commit:
+
+```sh
+python3 scripts/release.py build-workbuddy \
+  --source-ref <merged-commit-sha> --expert-version <X.Y.Z>
+```
+
+The command verifies the ZIP and writes `workbuddy-release.json` with the source commit, embedded skill version, expert version, and archive SHA-256. Upload the ZIP from `artifacts/workbuddy/` through **Update version** on the existing AI-Shifu expert in the WorkBuddy Open Platform. The shared skill version comes from its source `SKILL.md`. This command builds the WorkBuddy archive using the production MCP endpoint in the committed `release.toml`.
+
+## WorkBuddy connection previews
+
+Use a verified B1 release as input. The preview command accepts an HTTPS endpoint and creates a new ZIP outside the release directory. It does not contact a marketplace. Run it from this tool directory:
+
+```sh
+python3 scripts/release.py mcp-preview /path/to/verified-release \
+  --endpoint https://staging.example/api/mcp --output /tmp/workbuddy-preview.zip
+```
+
+Import the preview in a WorkBuddy configuration where `ai-shifu` is available for testing. The preview keeps that connector ID, and the test site must allow its desktop OAuth callback.
 
 ## Release Outputs
 
@@ -216,7 +238,7 @@ The Doubao plan lists every embedded Skill, three suggested test instructions, a
 
 - WorkBuddy reads `author.name` and `author.email` from the packaged `.codebuddy-plugin/plugin.json`. The build fills the source template's placeholders from the committed `release.toml` at the same source revision. GitHub Actions and local builds use that one file; no publisher repository variables are needed. The name and email are public in the package, so review changes to this file in a PR. The build fails if either value is missing or is a placeholder.
 - ClawHub preserves the exported `SKILL.md` unchanged. Its slug and display name are CLI arguments. SkillHub only adds or replaces `slug` and `displayName` in frontmatter.
-- WorkBuddy only changes the embedded primary skill's version management to `plugin`. Companion skills are copied unchanged, including their scripts, assets, and references. The plugin template's `skills` list owns collection independently of Doubao. `release.json` records companion source commits and file hashes under `companion_skills`; verification compares every companion file with that manifest. Its shell remains under `channels/`.
+- The WorkBuddy expert selects `transport: mcp` and declares its provider in `.mcp.json`. The builder copies the shared Skill bodies, references, and local helper directly from the selected source, omitting CLI-only files. The approved plugin version-management field is package metadata. The plugin template's `skills` list selects the companion skills and verification compares their contents with the source manifest.
 - `channels/doubao/profile.json` owns the plugin identity, Skill display labels, and manual test instructions. Skill names and descriptions come from source frontmatter; `channels/doubao/avatar.png` supplies the plugin icon, and Skills inherit it. The first two test instructions do not require uploaded material. The third uses supplied material. The learning-report Skill remains embedded and requires separate testing. The retained `workspace` template serves historical partner builds only; new plugins do not include it.
 - `channels/avatars/expert.png` is the shared 512×512 avatar. WorkBuddy includes it through the build. Preserve the relative `channels/workbuddy/avatars` symlink.
 

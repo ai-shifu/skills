@@ -9,6 +9,7 @@
   "agents": ["./agents/ai-shifu.md"],
   "skills": ["./skills/ai-shifu-course-creator", "./skills/ai-shifu-learning-report"],
 
+  "dependencies": {"mcpServers": "./.mcp.json"},
   "expertType": "agent",
   "agentName": "ai-shifu",
 

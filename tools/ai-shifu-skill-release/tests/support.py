@@ -51,6 +51,16 @@ class ReleaseFixture:
         (self.skill / "SKILL.md").write_text(self.source_skill_text, encoding="utf-8")
         (self.skill / "references").mkdir()
         (self.skill / "references/guide.md").write_text("guide\n")
+        source_skill = TOOL_ROOT.parents[1] / "skills/ai-shifu-course-creator"
+        for relative in (
+            "references/platform-access.md",
+            "references/mcp-reference.md",
+            "scripts/course_workspace.py",
+            "scripts/image_preparation.py",
+        ):
+            target = self.skill / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source_skill / relative, target)
         (self.skill / "design").mkdir()
         (self.skill / "design/internal.md").write_text("internal\n")
         (self.skill / "evals").mkdir()

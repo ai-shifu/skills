@@ -3,7 +3,7 @@
 ## Ownership Rules
 
 - Give each capability, contract, and validation criterion one canonical owner in the map below. Other files link to or cite that owner and add only their own local application.
-- Keep `SKILL.md` focused on discovery, shared conventions, adaptive teacher collaboration, the three-category capability catalog, automatic platform updates, and the full-course creation outcome. Preserve its teaching design, MarkdownFlow expression, and CLI operation boundaries without turning them into phases. The using agent owns task decomposition and invocation order within the entrypoint's conditional collaboration guidance; references own how their capabilities work.
+- Keep `SKILL.md` focused on discovery, shared conventions, adaptive teacher collaboration, the three-category capability catalog, automatic platform updates, and the full-course creation outcome. Preserve its teaching design, MarkdownFlow expression, and platform operation boundaries without turning them into phases. The using agent owns task decomposition and invocation order within the entrypoint's conditional collaboration guidance; references own how their capabilities work.
 - Separate decisions from representations: `teaching-design.md` owns teaching recommendations and their tradeoffs, `markdownflow-syntax.md` owns runtime syntax and effects, and `teaching-prompt.md` owns translation of resolved lesson decisions into a runnable, author-editable Teaching Prompt.
 - Separate optional authoring controls from runtime and platform contracts. `authoring-contracts.md` owns supported controls and semantic consistency; capability references explain operations, checklists and evals verify results, and scripts implement deterministic interfaces. Do not reintroduce mandatory phase envelopes or plans.
 - When a change crosses an ownership boundary, update the canonical owner first. Update consumers only for navigation, integration, or validation consequences, and link back to the owner instead of restating its rules.
@@ -14,7 +14,7 @@
 | File | Canonical responsibility |
 | --- | --- |
 | `AGENTS.md` | Define this skill's maintenance-time ownership map and cross-file editing rules. It guides contributors and does not define learner-time or authoring behavior. |
-| `SKILL.md` | Define skill discovery metadata, shared conventions, user-facing Markdown links, conditional teacher collaboration and confirmation timing, the teaching design / MarkdownFlow expression / CLI operation categories, automatic platform updates for new and existing courses, and full-course default publication. It leaves flexible invocation order to the using agent and capability mechanics to references. |
+| `SKILL.md` | Define skill discovery metadata, shared conventions, user-facing Markdown links, conditional teacher collaboration and confirmation timing, the teaching design / MarkdownFlow expression / platform operation categories, automatic platform updates for new and existing courses, and full-course default publication. It leaves flexible invocation order to the using agent and capability mechanics to references. |
 | `agents/openai.yaml` | Define ChatGPT's display label, short description, and starter prompt for this skill. Discovery behavior remains in `SKILL.md`. |
 | `.env.example` | Document supported service-selection, token, and usage-analytics opt-out variables with safe empty defaults, credential-storage guidance, and the user-facing account-linked usage notice. |
 | `evals/README.md` | Own the maintainer evaluation protocol, including separate-turn execution, evidence capture, revision comparisons, and the limits of static checks. It does not define course-authoring behavior. |
@@ -31,7 +31,8 @@
 | --- | --- |
 | `references/language-policy.md` | Own target-language resolution, canonical human-facing terminology, localization boundaries, first-mention wording, and the final language audit across artifacts and messages. |
 | `references/session-controls.md` | Own session lifecycle behavior: official contact timing, explicit skill-version update checks, progress and error communication, handoffs, and first-response contact eligibility. |
-| `references/authentication.md` | Own platform profile selection and task-context continuity, initial service selection, credential verification, browser authorization, login continuation, and authentication failure handling. It establishes access and does not select a course. Callers own when authentication runs. |
+| `references/platform-access.md` | Own CLI/MCP selection, site and account consistency, and routing to the selected interface. |
+| `references/authentication.md` | Own CLI profile selection, initial service selection, credential verification, device authorization, login continuation, and CLI authentication failure handling. |
 | `references/open-in-app-browser.md` | Own the host-application mechanics for opening a supplied URL in a visible built-in browser and reporting the opening result. The caller owns URL selection and invocation. |
 | `references/course-lookup.md` | Own existing-course title and BID matching, ambiguity handling, and resolved or unresolved lookup results. The using agent owns new-versus-existing intent and the response to a no-match result, within the intent boundary in `SKILL.md`. For analytics, `analytics/tables.md` owns current-title semantics and `analytics/query-recipes.md` applies them through lookup templates. |
 | `references/course-design-choices.md` | Explain author-facing design choices, their effects, interpretation, and how to elicit consequential missing information. The using agent decides which unresolved choices need questions under the entrypoint's collaboration guidance; no ordered questionnaire or mandatory handoff is owned here. |
@@ -61,13 +62,14 @@
 | `references/build-and-import.md` | Own building and inspecting an import payload, importing a new draft, and verifying imported content. `SKILL.md` owns automatic platform updates and the default outcome; management owns publication and public-access verification. |
 | `references/course-management.md` | Own non-authoring platform operations: list, preview, publish, archive or restore, reorder, course metadata, teacher avatar, access, visibility, and Listen Mode. Publication includes published-state and public-access verification. User-request completion handoffs remain owned by `session-controls.md`. |
 | `references/cli/cli-reference.md` | Own the public `shifu-cli.py` command surface: invocation, flags, command groups, authentication inputs, output conventions, state behavior, and exit codes. The using agent decides when commands run; capability references explain their use. |
+| `references/mcp-reference.md` | Own AI-Shifu MCP tool calls, inputs and results, host-managed access, and local workspace helper invocation. Shared workflows stay in the capability references. |
 | `references/cli/course-directory-spec.md` | Own the local course-directory layout, artifact meanings, build precedence, sync and image manifests, generated import shape, and which files each CLI operation reads or writes. |
 
 ## Analytics Reference Responsibilities
 
 | File | Canonical responsibility |
 | --- | --- |
-| `references/analytics/guide.md` | Own the analytics capability entrypoint, CLI-only execution, supported question families, question-to-query planning, choosing tables or recipes, response and error interpretation, and navigation to deeper references. CLI output conventions and process exit codes remain with `cli/cli-reference.md`. |
+| `references/analytics/guide.md` | Own the analytics capability entrypoint, supported question families, question-to-query planning, selecting tables and recipes, response and error interpretation, and navigation to deeper references. Interface-specific invocation stays in the CLI and MCP references. |
 | `references/analytics/query-language.md` | Own the analytics query language: JSON body shape, operators, aggregates, limits, auto-filters, and server-enforced query-shape constraints. Field-access policy, refusals, masking, and user-facing handling remain with `privacy-and-presentation.md`. |
 | `references/analytics/tables.md` | Own queryable table and field semantics, enum and code translations, identifier relationships, known data traps, and distinctions among independently measured amounts. |
 | `references/analytics/query-recipes.md` | Own ready-to-run query and `credit-detail` templates for supported analytics scenarios. Grammar and field meaning remain in `query-language.md` and `tables.md`. |
@@ -78,6 +80,7 @@
 | File | Canonical responsibility |
 | --- | --- |
 | `scripts/shifu-cli.py` | Implement the unified deterministic interface for site configuration, authentication, course queries and writes, sync, import and build, image upload, analytics, state, and structured command results. Attach optional usage metadata to business requests. Reference files own capability guidance and relevant constraints. |
+| `scripts/course_workspace.py` | Implement offline course build, snapshot pull/status, and asset preparation for hosts using connected tools. |
 | `scripts/agent_detection.py` | Identify the Agent environment and own its canonical IDs, display names, and evidence. The CLI decides reporting eligibility. |
 | `scripts/profile_store.py` | Implement named profile configuration, default selection, execution-context resolution, isolated authorization-file storage, URL validation, and recoverable migration from legacy configuration. The CLI consumes one resolved context; references own access guidance. |
 | `scripts/image_preparation.py` | Implement local image decoding, orientation correction, resizing, recompression, output-format selection, and content-hash naming for upload preparation. |
