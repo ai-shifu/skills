@@ -9,12 +9,15 @@ CLI_ONLY = {
     "references/authentication.md",
     "references/cli/cli-reference.md",
 }
-LOCAL_SCRIPTS = {"scripts/course_workspace.py", "scripts/image_preparation.py"}
+LOCAL_SCRIPTS = {
+    "scripts/course_workspace.py",
+    "scripts/image_preparation.py",
+    "scripts/requirements.txt",
+}
 REQUIRED_MCP_FILES = {
     "references/platform-access.md",
     "references/mcp-reference.md",
-    "scripts/course_workspace.py",
-    "scripts/image_preparation.py",
+    *LOCAL_SCRIPTS,
 }
 REJECTED = (
     "must press the approve button there themselves",

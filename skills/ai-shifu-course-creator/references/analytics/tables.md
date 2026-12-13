@@ -180,7 +180,7 @@ All `*_bid` values are 36-char pseudo-IDs. Never display them raw. Translate as 
 
 | Field | How to translate |
 | --- | --- |
-| `shifu_bid` | Use the the course listing operation cache: `bid → name` |
+| `shifu_bid` | Resolve the current published title for the BID. Use the current draft title only when there is no published row, and label it as a draft. See the course-title rule above. |
 | `outline_item_bid` | Use the the course outline lookup cache: recurse the outline tree to map `bid → name`; render as "Lesson X.Y: \<title\>" |
 | `progress_record_bid` | Two-step: ① DSL query `learn_progress_records` with `where progress_record_bid in […]` + `select progress_record_bid, outline_item_bid` to get the mapping; ② translate `outline_item_bid` via the outline cache |
 | `user_bid` | **Never show raw**. Use ordinal labels ("Learner A / B / C" or "Top 1 / Top 2"). If the user wants to know who, batch the user_bids (deduped, ≤ 50) into a `user_users` query per `privacy-and-presentation.md` and append the nickname: `Learner A (Python 学徒)` |

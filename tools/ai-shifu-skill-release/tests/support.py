@@ -57,6 +57,7 @@ class ReleaseFixture:
             "references/mcp-reference.md",
             "scripts/course_workspace.py",
             "scripts/image_preparation.py",
+            "scripts/requirements.txt",
         ):
             target = self.skill / relative
             target.parent.mkdir(parents=True, exist_ok=True)

@@ -111,7 +111,11 @@ class ReleaseEntrypointTest(unittest.TestCase):
                     packaged.split("\n---\n", 1)[1],
                     self.fixture.source_skill_text.split("\n---\n", 1)[1],
                 )
-                for file in ("references/platform-access.md", "references/mcp-reference.md"):
+                for file in (
+                    "references/platform-access.md",
+                    "references/mcp-reference.md",
+                    "scripts/requirements.txt",
+                ):
                     self.assertEqual(
                         zip_file.read(skill_root + file),
                         (self.fixture.skill / file).read_bytes(),

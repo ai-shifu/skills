@@ -31,6 +31,15 @@ class NativeConnectionTests(unittest.TestCase):
         access = output["references/platform-access.md"].decode()
         self.assertIn("defaults to CLI", access)
         self.assertIn("transport: mcp", access)
+        self.assertIn(
+            "](references/image-authoring.md#asset-intake)",
+            output["SKILL.md"].decode(),
+        )
+        self.assertIn(
+            "## Asset Intake", output["references/image-authoring.md"].decode()
+        )
+        requirements = "scripts/requirements.txt"
+        self.assertEqual(output[requirements], source[requirements])
 
         config = load(TOOL / "release.toml").workbuddy
         mcp = json.loads((CHANNEL / ".mcp.json").read_text())
@@ -48,8 +57,19 @@ class NativeConnectionTests(unittest.TestCase):
             },
         }
         validate_connection(payload, manifest, expected_url=config.production_mcp_url)
+        with self.assertRaisesRegex(ValueError, "scripts/requirements.txt"):
+            validate_connection(
+                {
+                    key: data
+                    for key, data in payload.items()
+                    if key != f"skills/{CREATOR}/{requirements}"
+                },
+                manifest,
+            )
         with self.assertRaisesRegex(ValueError, "production configuration"):
-            validate_connection(payload, manifest, expected_url="https://dev.example/api/mcp")
+            validate_connection(
+                payload, manifest, expected_url="https://dev.example/api/mcp"
+            )
         with self.assertRaisesRegex(ValueError, "explicitly select MCP"):
             validate_connection(
                 {**payload, "agents/ai-shifu.md": b"Use the platform tools."}, manifest
@@ -63,7 +83,13 @@ class NativeConnectionTests(unittest.TestCase):
         self.assertIn("same BID", workflow)
         self.assertIn("A requested draft stays unpublished.", workflow)
         self.assertIn("import --new --json-file", cli)
-        for tool in ("create_empty_course", "update_course", "add_outline", "update_lesson", "get_lesson"):
+        for tool in (
+            "create_empty_course",
+            "update_course",
+            "add_outline",
+            "update_lesson",
+            "get_lesson",
+        ):
             with self.subTest(tool=tool):
                 self.assertIn(tool, mcp)
         self.assertIn("base_revision", mcp)

@@ -59,6 +59,14 @@ class ArchiveIntegrityTest(unittest.TestCase):
                 {"SKILL.md": b"expected", "references/guide.md": b"guide"},
             )
 
+    def test_subtree_requires_a_relative_member_beneath_its_root(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "package.zip"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                write_member(bundle, "skill//guide.md", "test")
+            with self.assertRaisesRegex(ValueError, "Forbidden path under ZIP root"):
+                zip_subtree_contents(archive, "skill")
+
     def test_flat_root_extracts_and_rejects_unsafe_paths(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

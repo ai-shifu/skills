@@ -8,7 +8,8 @@ import os
 import sys
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from tempfile import NamedTemporaryFile
 
 
 def safe_join_path(base_dir, filename):
@@ -30,7 +31,8 @@ def _now_iso():
 
 
 def _sha256_text(text):
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
 def _sha256_file(path):
@@ -46,15 +48,30 @@ def _sync_path(course_dir):
     return Path(course_dir) / SYNC_MANIFEST_NAME
 
 
+def _atomic_write_text(path, text):
+    """Replace a file using a new temporary file in the same directory."""
+    temporary = NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        newline="",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        delete=False,
+    )
+    tmp_path = Path(temporary.name)
+    try:
+        with temporary:
+            temporary.write(text)
+        tmp_path.replace(path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
 def _write_sync(course_dir, manifest):
-    """Atomically write the sync manifest (write .tmp then replace)."""
+    """Atomically write the sync manifest."""
     path = _sync_path(course_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with tmp.open("w", encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    tmp.replace(path)
+    _atomic_write_text(path, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
 
 
 COURSE_DESCRIPTION_NAME = "course-description.md"
@@ -103,14 +120,10 @@ def _course_config_from_detail(detail):
 
 
 def _write_course_config(course_dir, cfg):
-    """Atomically write course-config.json (tmp + replace, same as _write_sync)."""
+    """Atomically write course-config.json."""
     path = Path(course_dir) / COURSE_CONFIG_NAME
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(
-        json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    tmp.replace(path)
+    _atomic_write_text(path, json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
 
 
 def _read_text_file(path, *, label):
@@ -132,13 +145,25 @@ def _resolve_course_description(course_dir=None, description=None):
     return ""
 
 
-def _write_course_description(course_dir, description):
-    """Atomically write the local SEO description file."""
-    path = Path(course_dir) / COURSE_DESCRIPTION_NAME
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(description or "", encoding="utf-8")
-    tmp.replace(path)
+def _manifest_lesson_path(course_dir, filename):
+    if not isinstance(filename, str) or "\\" in filename or ":" in filename:
+        raise ValueError("Invalid manifest file path")
+    relative = PurePosixPath(filename)
+    if (
+        relative.is_absolute()
+        or relative.parts[:1] != ("lessons",)
+        or len(relative.parts) < 2
+        or ".." in relative.parts
+    ):
+        raise ValueError("Invalid manifest file path")
+    root = Path(course_dir).resolve()
+    lessons = (root / "lessons").resolve()
+    target = root.joinpath(*relative.parts).resolve()
+    if root not in lessons.parents or lessons not in target.parents:
+        raise ValueError("Invalid manifest file path")
+    if target.exists() and not target.is_file():
+        raise ValueError("Invalid manifest file path")
+    return target
 
 
 def _flatten_outline_tree(tree):
@@ -207,18 +232,6 @@ def _build_import_json(
             course_prompt = f.read().strip()
         print(f"Loaded course prompt ({len(course_prompt)} chars)")
 
-    # Scan lesson files
-    lesson_files = sorted(
-        [
-            f
-            for f in os.listdir(lessons_dir)
-            if f.startswith("lesson-") and f.endswith(".md")
-        ]
-    )
-    if not lesson_files:
-        print(f"Error: no lesson-*.md files found in {lessons_dir}")
-        sys.exit(1)
-
     shifu_bid = str(uuid.uuid4()).replace("-", "")
 
     # Determine title: explicit arg > README > directory name
@@ -245,6 +258,17 @@ def _build_import_json(
             chapter_defs = json.load(f).get("chapters", [])
     else:
         chapter_defs = None
+
+    lesson_files = []
+    if not chapter_defs:
+        lesson_files = sorted(
+            f
+            for f in os.listdir(lessons_dir)
+            if f.startswith("lesson-") and f.endswith(".md")
+        )
+        if not lesson_files:
+            print(f"Error: no lesson-*.md files found in {lessons_dir}")
+            sys.exit(1)
 
     outline_items = []
     structure_chapters = []
@@ -458,7 +482,6 @@ def write_snapshot(
 ):
     """Write a validated course snapshot and its CLI-compatible version manifest."""
     course_path = Path(course_dir)
-    (course_path / "lessons").mkdir(parents=True, exist_ok=True)
     ts = _now_iso().replace(":", "").replace("-", "")
     existing_by_bid = {
         e["outline_bid"]: e
@@ -486,19 +509,23 @@ def write_snapshot(
     def _backup_if_divergent(dest_path, incoming):
         if force or not backup or not dest_path.exists():
             return
-        try:
-            cur = dest_path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            return
-        if cur != incoming:
-            bak = dest_path.with_name(dest_path.name + f".local-{ts}.bak")
-            bak.write_text(cur, encoding="utf-8")
+        current = dest_path.read_bytes()
+        if current != incoming.encode("utf-8"):
+            with NamedTemporaryFile(
+                dir=dest_path.parent,
+                prefix=f"{dest_path.name}.local-{ts}-",
+                suffix=".bak",
+                delete=False,
+            ) as stream:
+                stream.write(current)
+                bak = Path(stream.name)
             print(
                 f"  backed up local edit: {dest_path.name} -> {bak.name}",
                 file=sys.stderr,
             )
 
     manifest_lessons = []
+    lesson_writes = {}
     for node in flat:
         if node["is_chapter"]:
             manifest_lessons.append(
@@ -516,26 +543,19 @@ def write_snapshot(
         content, revision = snapshots[node["bid"]]
         prev = existing_by_bid.get(node["bid"])
         relfile = prev["file"] if (prev and prev.get("file")) else _next_free_lesson()
-        dest = safe_join_path(str(course_path), relfile)
-        if dest is not None:
-            destp = Path(dest)
-            _backup_if_divergent(destp, content)
-            destp.parent.mkdir(parents=True, exist_ok=True)
-            destp.write_text(content, encoding="utf-8")
-            manifest_file, content_hash = relfile, _sha256_text(content)
-        else:
-            # safe_join_path rejected the path (e.g. a corrupt prior manifest's
-            # file value) — the file was not written, so don't claim it exists.
-            manifest_file, content_hash = None, None
+        path = _manifest_lesson_path(course_path, relfile)
+        if path in lesson_writes:
+            raise ValueError("Duplicate snapshot lesson target")
+        lesson_writes[path] = content
         manifest_lessons.append(
             {
-                "file": manifest_file,
+                "file": relfile,
                 "outline_bid": node["bid"],
                 "name": node["name"],
                 "parent_bid": node["parent_bid"],
                 "revision": revision,
                 "is_chapter": False,
-                "content_sha256": content_hash,
+                "content_sha256": _sha256_text(content),
             }
         )
 
@@ -545,27 +565,29 @@ def write_snapshot(
     # below the heading; only the title line is rewritten (full write if absent).
     name = detail.get("name", "")
     readme = course_path / "README.md"
-    if force or not readme.exists():
-        readme.write_text(f"# {name}\n", encoding="utf-8")
-    else:
-        lines = readme.read_text(encoding="utf-8").splitlines()
-        if lines and lines[0].lstrip().startswith("#"):
-            lines[0] = f"# {name}"
-        else:
-            lines.insert(0, f"# {name}")
-        readme.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    readme_text = f"# {name}\n"
+    if not force and readme.exists():
+        with readme.open(encoding="utf-8", newline="") as stream:
+            first_line = stream.readline()
+            readme_text += (
+                "" if first_line.lstrip().startswith("#") else first_line
+            ) + stream.read()
 
     # course-description.md — cloud-authoritative SEO/course listing summary.
     course_description = detail.get("description", "") or ""
-    desc_path = course_path / COURSE_DESCRIPTION_NAME
-    _backup_if_divergent(desc_path, course_description)
-    _write_course_description(course_dir, course_description)
-
-    # course-prompt.md — cloud-authoritative system prompt.
     course_prompt = detail.get("system_prompt", "") or ""
-    cp_path = course_path / "course-prompt.md"
-    _backup_if_divergent(cp_path, course_prompt)
-    cp_path.write_text(course_prompt, encoding="utf-8")
+    content_writes = list(lesson_writes.items()) + [
+        (course_path / COURSE_DESCRIPTION_NAME, course_description),
+        (course_path / "course-prompt.md", course_prompt),
+    ]
+    # Protect all existing content before replacing any workspace file.
+    for path, content in content_writes:
+        _backup_if_divergent(path, content)
+    (course_path / "lessons").mkdir(parents=True, exist_ok=True)
+    for path, content in content_writes:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(path, content)
+    _atomic_write_text(readme, readme_text)
 
     # structure.json — regenerate the chapter→lesson shape so a later `build`
     # reproduces the same tree. Each lesson also carries its `access` (learning
@@ -597,9 +619,9 @@ def write_snapshot(
                         }
                     )
         chapters.append({"title": ch["name"], "lessons": ch_lessons})
-    (course_path / "structure.json").write_text(
+    _atomic_write_text(
+        course_path / "structure.json",
         json.dumps({"chapters": chapters}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
     )
 
     # course-config.json — cloud-authoritative course-level attributes (model,
@@ -656,11 +678,30 @@ def apply_remote_snapshot(course_dir, snapshot, *, status_only=False, force=Fals
         or existing.get("mcp_account") not in (None, snapshot["account"])
     ):
         raise ValueError("Course directory belongs to another course, site or account")
+    known = {}
+    lesson_paths = {}
+    bound_paths = set()
+    for item in (existing or {}).get("lessons", []):
+        if item.get("file") is None:
+            continue
+        bid = item["outline_bid"]
+        path = _manifest_lesson_path(course_path, item["file"])
+        if bid in known or path in bound_paths:
+            raise ValueError("Duplicate manifest lesson binding")
+        known[bid] = item
+        lesson_paths[bid] = path
+        bound_paths.add(path)
     flat = _flatten_outline_tree(snapshot["outlines"])
     incoming = snapshot["lessons"]
     snapshots = {}
     for node in flat:
-        if not node["is_chapter"]:
+        if node["is_chapter"]:
+            if incoming.get(node["bid"], {}).get("content"):
+                raise ValueError(
+                    "Chapter content cannot be written to the local workspace. "
+                    "Use the course export JSON to preserve it."
+                )
+        else:
             lesson = incoming[node["bid"]]
             if (
                 type(lesson["revision"]) is not int
@@ -672,15 +713,10 @@ def apply_remote_snapshot(course_dir, snapshot, *, status_only=False, force=Fals
     if status_only:
         if not existing:
             raise ValueError("Pull the course before comparing its files")
-        known = {e["outline_bid"]: e for e in existing["lessons"] if e.get("file")}
         local = []
         for bid, item in known.items():
-            path = safe_join_path(str(course_dir), item["file"])
-            if path is None:
-                raise ValueError("Invalid manifest file path")
-            if not Path(path).is_file() or _sha256_file(path) != item.get(
-                "content_sha256"
-            ):
+            path = lesson_paths[bid]
+            if not path.is_file() or _sha256_file(path) != item.get("content_sha256"):
                 local.append(bid)
         revision = snapshot["course"].get("revision")
         baseline = existing["course"].get("revision")

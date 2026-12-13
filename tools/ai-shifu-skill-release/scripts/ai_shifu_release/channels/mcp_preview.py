@@ -51,10 +51,12 @@ def build_preview(release: Path, endpoint: str, output: Path) -> None:
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as workspace:
-        stage = Path(workspace) / "plugin"
+        stage = (Path(workspace) / "plugin").resolve()
         stage.mkdir()
         for name, data in expert.items():
-            destination = stage / name
+            destination = (stage / name).resolve()
+            if stage not in destination.parents:
+                raise ValueError("WorkBuddy preview file escapes the staging directory")
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)
         config = json.loads(expert[".mcp.json"])
