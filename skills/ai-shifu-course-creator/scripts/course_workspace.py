@@ -119,13 +119,6 @@ def _course_config_from_detail(detail):
     return cfg
 
 
-def _write_course_config(course_dir, cfg):
-    """Atomically write course-config.json."""
-    path = Path(course_dir) / COURSE_CONFIG_NAME
-    path.parent.mkdir(parents=True, exist_ok=True)
-    _atomic_write_text(path, json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
-
-
 def _read_text_file(path, *, label):
     try:
         return Path(path).read_text(encoding="utf-8").strip()
@@ -573,22 +566,6 @@ def write_snapshot(
                 "" if first_line.lstrip().startswith("#") else first_line
             ) + stream.read()
 
-    # course-description.md — cloud-authoritative SEO/course listing summary.
-    course_description = detail.get("description", "") or ""
-    course_prompt = detail.get("system_prompt", "") or ""
-    content_writes = list(lesson_writes.items()) + [
-        (course_path / COURSE_DESCRIPTION_NAME, course_description),
-        (course_path / "course-prompt.md", course_prompt),
-    ]
-    # Protect all existing content before replacing any workspace file.
-    for path, content in content_writes:
-        _backup_if_divergent(path, content)
-    (course_path / "lessons").mkdir(parents=True, exist_ok=True)
-    for path, content in content_writes:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write_text(path, content)
-    _atomic_write_text(readme, readme_text)
-
     # structure.json — regenerate the chapter→lesson shape so a later `build`
     # reproduces the same tree. Each lesson also carries its `access` (learning
     # permission) and `hidden` so build/import restore them instead of letting
@@ -619,15 +596,29 @@ def write_snapshot(
                         }
                     )
         chapters.append({"title": ch["name"], "lessons": ch_lessons})
-    _atomic_write_text(
-        course_path / "structure.json",
-        json.dumps({"chapters": chapters}, ensure_ascii=False, indent=2) + "\n",
-    )
-
-    # course-config.json — cloud-authoritative course-level attributes (model,
-    # price, TTS, Ask, …) so a later build/import restores them faithfully
-    # instead of overwriting the cloud with hard-coded defaults.
-    _write_course_config(course_dir, _course_config_from_detail(detail))
+    course_description = detail.get("description", "") or ""
+    course_prompt = detail.get("system_prompt", "") or ""
+    course_config = _course_config_from_detail(detail)
+    content_writes = list(lesson_writes.items()) + [
+        (course_path / COURSE_DESCRIPTION_NAME, course_description),
+        (course_path / "course-prompt.md", course_prompt),
+        (readme, readme_text),
+        (
+            course_path / "structure.json",
+            json.dumps({"chapters": chapters}, ensure_ascii=False, indent=2) + "\n",
+        ),
+        (
+            course_path / COURSE_CONFIG_NAME,
+            json.dumps(course_config, ensure_ascii=False, indent=2) + "\n",
+        ),
+    ]
+    # Protect all existing content before replacing any workspace file.
+    for path, content in content_writes:
+        _backup_if_divergent(path, content)
+    (course_path / "lessons").mkdir(parents=True, exist_ok=True)
+    for path, content in content_writes:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(path, content)
 
     manifest = {
         "schema_version": 1,

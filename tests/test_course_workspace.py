@@ -109,6 +109,43 @@ class CourseWorkspaceTests(unittest.TestCase):
         self.assertEqual(unrelated.read_text(), "Other local data")
         self.assertEqual((self.root / "course-description.md").read_text(), "Draft")
 
+    def test_pull_backs_up_authored_structure_before_refresh(self):
+        WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
+        structure = self.root / "structure.json"
+        authored = structure.read_bytes().replace(b'"Chapter"', b'"Local chapter"')
+        structure.write_bytes(authored)
+        self.snapshot["outlines"][0]["name"] = "Cloud chapter"
+
+        WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
+        (backup,) = self.root.glob("structure.json.local-*.bak")
+        self.assertEqual(backup.read_bytes(), authored)
+        self.assertEqual(
+            json.loads(structure.read_bytes())["chapters"][0]["title"], "Cloud chapter"
+        )
+
+    def test_structure_backup_failure_preserves_active_workspace(self):
+        WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
+        structure = self.root / "structure.json"
+        authored = structure.read_bytes().replace(b'"Chapter"', b'"Local chapter"')
+        structure.write_bytes(authored)
+        current = {
+            file: file.read_bytes()
+            for file in (self.lesson, self.manifest_path, structure)
+        }
+        create_temporary = WORKSPACE.NamedTemporaryFile
+
+        def create_file(*args, **kwargs):
+            if kwargs.get("prefix", "").startswith("structure.json.local-"):
+                raise OSError("Structure backup unavailable")
+            return create_temporary(*args, **kwargs)
+
+        self.snapshot["lessons"]["lesson"] = {"revision": 2, "content": "Second draft"}
+        with patch.object(WORKSPACE, "NamedTemporaryFile", side_effect=create_file):
+            with self.assertRaisesRegex(OSError, "Structure backup unavailable"):
+                WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
+        for file, content in current.items():
+            self.assertEqual(file.read_bytes(), content)
+
     def test_pull_preserves_line_endings_and_readme_body(self):
         readme = self.root / "README.md"
         body = b"Local notes  \r\n\r\n"
@@ -118,6 +155,8 @@ class CourseWorkspaceTests(unittest.TestCase):
 
         WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
         self.assertEqual(readme.read_bytes(), b"# Example\n" + body)
+        (backup,) = self.root.glob("README.md.local-*.bak")
+        self.assertEqual(backup.read_bytes(), b"# Previous title\r\n" + body)
         self.assertEqual(self.lesson.read_bytes(), cloud_text.encode())
         status = WORKSPACE.apply_remote_snapshot(
             self.root, self.snapshot, status_only=True
