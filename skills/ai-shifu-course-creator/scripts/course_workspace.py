@@ -48,6 +48,25 @@ def _sync_path(course_dir):
     return Path(course_dir) / SYNC_MANIFEST_NAME
 
 
+def _read_sync(course_dir):
+    """Only a missing manifest represents an unbound workspace."""
+    path = _sync_path(course_dir)
+    if not path.exists() and not path.is_symlink():
+        return None
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("Invalid sync manifest: expected an object")
+    for key in ("base_url", "shifu_bid"):
+        value = manifest.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"Invalid sync manifest: missing {key}")
+    if not isinstance(manifest.get("course"), dict):
+        raise ValueError("Invalid sync manifest: missing course object")
+    if not isinstance(manifest.get("lessons"), list):
+        raise ValueError("Invalid sync manifest: missing lessons list")
+    return manifest
+
+
 def _atomic_write_text(path, text):
     """Replace a file using a new temporary file in the same directory."""
     temporary = NamedTemporaryFile(
@@ -416,6 +435,11 @@ def _build_import_json(
             }
         )
 
+    lessons = [item for item in outline_items if item.get("parent_bid")]
+    if not lessons:
+        print("Error: no lesson files were included in the course", file=sys.stderr)
+        sys.exit(1)
+
     import_data = {
         "version": "1.0",
         "exported_at": _now_iso(),
@@ -450,7 +474,6 @@ def _build_import_json(
         json.dump(import_data, f, ensure_ascii=False, indent=2)
 
     chapters = [i for i in outline_items if not i.get("parent_bid")]
-    lessons = [i for i in outline_items if i.get("parent_bid")]
     print(f"Generated {output_path}")
     print(f"  Course: {title}")
     print(f"  Chapters: {len(chapters)}, Lessons: {len(lessons)}")
@@ -659,13 +682,10 @@ def apply_remote_snapshot(course_dir, snapshot, *, status_only=False, force=Fals
     ):
         if safe_join_path(str(course_path), name) is None:
             raise ValueError("Course file resolves outside the workspace")
-    binding = course_path / SYNC_MANIFEST_NAME
-    existing = (
-        json.loads(binding.read_text(encoding="utf-8")) if binding.exists() else None
-    )
+    existing = _read_sync(course_path)
     if existing is not None and (
-        existing.get("shifu_bid") != snapshot["shifu_bid"]
-        or existing.get("base_url", "").rstrip("/") != snapshot["site"].rstrip("/")
+        existing["shifu_bid"] != snapshot["shifu_bid"]
+        or existing["base_url"].rstrip("/") != snapshot["site"].rstrip("/")
         or existing.get("mcp_account") not in (None, snapshot["account"])
     ):
         raise ValueError("Course directory belongs to another course, site or account")
@@ -673,9 +693,11 @@ def apply_remote_snapshot(course_dir, snapshot, *, status_only=False, force=Fals
     lesson_paths = {}
     bound_paths = set()
     for item in (existing or {}).get("lessons", []):
+        bid = item.get("outline_bid") if isinstance(item, dict) else None
+        if not isinstance(bid, str) or not bid.strip():
+            raise ValueError("Invalid sync manifest: missing outline_bid")
         if item.get("file") is None:
             continue
-        bid = item["outline_bid"]
         path = _manifest_lesson_path(course_path, item["file"])
         if bid in known or path in bound_paths:
             raise ValueError("Duplicate manifest lesson binding")

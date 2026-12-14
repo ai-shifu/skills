@@ -70,6 +70,21 @@ class CourseWorkspaceTests(unittest.TestCase):
             "Lesson body",
         )
 
+    def test_build_without_any_resolved_lessons_preserves_previous_output(self):
+        self.lesson.parent.mkdir()
+        payload = self.root / "shifu-import.json"
+        payload.write_bytes(b'{"previous": true}')
+        for lessons in ([], [{"file": "missing.md"}]):
+            with self.subTest(lessons=lessons):
+                chapter = {"title": "Chapter", "lessons": lessons}
+                (self.root / "structure.json").write_text(
+                    json.dumps({"chapters": [chapter]}), encoding="utf-8"
+                )
+                with self.assertRaises(SystemExit) as error:
+                    WORKSPACE._build_import_json(str(self.root))
+                self.assertEqual(error.exception.code, 1)
+                self.assertEqual(payload.read_bytes(), b'{"previous": true}')
+
     def test_pull_keeps_non_utf8_lesson_bytes_in_backup(self):
         WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
         local_bytes = b"local edit \xff"
@@ -162,6 +177,31 @@ class CourseWorkspaceTests(unittest.TestCase):
             self.root, self.snapshot, status_only=True
         )
         self.assertFalse(status["local_edits"])
+
+    def test_malformed_manifest_stops_pull_force_and_status_before_writes(self):
+        valid = WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
+        self.snapshot["lessons"]["lesson"] = {"revision": 2, "content": "Cloud edit"}
+        for invalid in (
+            None,
+            [],
+            {"base_url": valid["base_url"], "shifu_bid": valid["shifu_bid"]},
+            {**valid, "base_url": None},
+            {**valid, "course": []},
+            {**valid, "lessons": {}},
+            {**valid, "lessons": [None]},
+            {**valid, "lessons": [{}]},
+        ):
+            original = json.dumps(invalid).encode()
+            self.manifest_path.write_bytes(original)
+            for options in ({}, {"force": True}, {"status_only": True}):
+                with self.subTest(manifest=invalid, options=options):
+                    with self.assertRaises(ValueError):
+                        WORKSPACE.apply_remote_snapshot(
+                            self.root, self.snapshot, **options
+                        )
+                    self.assertEqual(self.manifest_path.read_bytes(), original)
+                    self.assertEqual(self.lesson.read_text(), "First draft")
+                    self.assertFalse(list(self.root.rglob("*.bak")))
 
     def test_invalid_manifest_binding_stops_pull_and_status(self):
         manifest = WORKSPACE.apply_remote_snapshot(self.root, self.snapshot)
