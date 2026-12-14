@@ -182,11 +182,10 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
                 skill_file = archive.read(
                     f"{expected_root}/skills/ai-shifu-course-creator/SKILL.md"
                 ).decode()
-                env_example = archive.read(
-                    f"{expected_root}/skills/ai-shifu-course-creator/.env.example"
-                ).decode()
+                self.assertNotIn(f"{expected_root}/skills/ai-shifu-course-creator/.env.example",archive.namelist())
+                config=json.loads(archive.read(f"{expected_root}/.mcp.json"))
+                self.assertEqual(config["mcpServers"]["ai-shifu"]["x-workbuddy"]["auth"],{"type":"oauth"})
             self.assertEqual(skill_file, expected_plugin)
-            self.assertEqual(env_example, self.env_example)
             # Plugin versions follow SKILL.md; the repository stores no version of its own.
             self.assertEqual(report["artifacts"][channel]["version"], "1.2.3")
 

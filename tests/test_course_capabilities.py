@@ -40,7 +40,7 @@ class CourseCreatorCapabilityTests(unittest.TestCase):
             "course-description.md",
             "course-review.md",
             "image-authoring.md",
-            "authentication.md",
+            "platform-access.md",
             "course-lookup.md",
             "build-and-import.md",
             "course-sync.md",

@@ -7,7 +7,7 @@ Collect only what is needed to diagnose teaching quality for one course, and kee
 For live AI-Shifu data, use these current capability and policy references:
 
 1. `../../ai-shifu-course-creator/SKILL.md`
-2. `../../ai-shifu-course-creator/references/authentication.md`
+2. `../../ai-shifu-course-creator/references/platform-access.md`
 3. `../../ai-shifu-course-creator/references/analytics/guide.md`
 
 For supplied or synthetic input, no external reference is required; the privacy and normalization rules in this file still apply.
@@ -19,7 +19,7 @@ For supplied or synthetic input, no external reference is required; the privacy 
 - authentication and token storage;
 - current course-title and course-ID resolution;
 - outline and lesson-ID translation;
-- analytics CLI commands, query syntax, recipes, table and field semantics, enum translation, error handling, and server-enforced privacy controls.
+- analytics calls, query syntax, recipes, table and field semantics, enum translation, error handling, and server-enforced privacy controls.
 
 This skill owns only:
 
@@ -28,7 +28,7 @@ This skill owns only:
 - deriving calibrated teaching interpretations and recommendations;
 - rendering the final JSON into HTML.
 
-For live data, use the course creator skill's current analytics capabilities and `scripts/shifu-cli.py` command contracts. Never write raw HTTP, inspect `.env`, read a token, create auth headers, or reproduce analytics query recipes in this skill. If the dependency changes, follow the dependency rather than these descriptive signal names.
+For live data, use the course creator skill's selected analytics tools. Never write raw HTTP, inspect `.env`, read a token, create auth headers, or reproduce analytics query recipes in this skill. If the dependency changes, follow the dependency rather than these descriptive signal names.
 
 ## Reporting Window
 
@@ -124,7 +124,7 @@ Inspect both `course-learning-report.json` and `course-learning-report.html` bef
 - raw learner questions, answers, or widget input;
 - phone numbers, email addresses, real names, nicknames, masked identity strings, or learner-level labels;
 - raw course, lesson, learner, variable, progress, order, feedback, or generated-block IDs;
-- internal query payloads, tokens, authentication headers, stack traces, or CLI responses;
+- internal query payloads, tokens, authentication headers, stack traces, or raw tool responses;
 - free-text audience values that could identify one person.
 
 Metric source notes may name the translated source concept, table, command family, and sampling rule, but never source row values. If sanitization would change the meaning of a report claim, remove the claim and expose the resulting data limitation instead.

@@ -1,6 +1,6 @@
 # Analytics Query Language
 
-All examples are CLI invocations. Analytics task orientation is documented in `guide.md`.
+Use each recipe as a DSL object with the selected platform interface. Analytics task orientation is documented in `guide.md`.
 
 ## Body Shape
 
@@ -17,7 +17,7 @@ All examples are CLI invocations. Analytics task orientation is documented in `g
 }
 ```
 
-`shifu_bid` is **not** required in the body — the CLI injects it from the positional `<shifu_bid>` argument. If you write `shifu_bid` in the body, it must match the positional argument or the CLI errors out.
+Pass the course BID separately and omit it from the query body. A BID in the body must agree with the selected course.
 
 ## Operators (`where[].op`)
 
@@ -65,12 +65,12 @@ Per-learner grouping is supported on `learn_progress_records`, `learn_generated_
 
 The smallest legal body is `table` plus either `select` or `aggregate`:
 
-```bash
-python3 scripts/shifu-cli.py analytics-query <shifu_bid> --dsl '{
+```json
+{
   "table": "learn_progress_records",
   "aggregate": [{"fn":"count","alias":"n"}],
   "limit": 1
-}'
+}
 ```
 
 ## `generated_content` Hard Rules
@@ -79,7 +79,7 @@ When `select` includes `generated_content` (only meaningful on `learn_generated_
 
 1. `where` carries a `type` clause with values **only from** `[301, 311, 312, 321, 322]` using `op = "="` or `op = "in"`
 2. `limit ≤ 100`
-3. Every access is audited server-side (the CLI does not show this — it happens in the backend)
+3. Every access is audited server-side (recorded in the backend)
 
 The remaining `type` values (`303` input, `309` phone, `310` checkcode, etc.) contain learner PII and are blocked at the protocol level. Full type-code table is in `tables.md`.
 
@@ -87,7 +87,7 @@ The remaining `type` values (`303` input, `309` phone, `310` checkcode, etc.) co
 
 The endpoint automatically applies these filters — do **not** add them to your DSL:
 
-- All documented non-`user_users` tables are scoped to the CLI-supplied `shifu_bid`.
+- All documented non-`user_users` tables are scoped to the requested `shifu_bid`.
 - All tables except `shifu_user_archives` automatically filter `deleted = 0` (`shifu_user_archives` has no `deleted` column).
 - `learn_generated_blocks` auto-filters `status = 1`. Rerolled history rows (`status = 0`) never appear in your results — your follow-up counts reflect the live learner experience.
 - The two `shifu_*_shifus` metadata tables auto-filter `created_user_bid = <caller>` — you can only see metadata for courses you authored, not for courses a co-author shared with you (those still come through analytics, but the title/rename history stays owner-only).
@@ -146,6 +146,6 @@ Even with a single filter, `where` must be an array of filter objects:
 {"select":["outline_item_bid"], "group_by":["outline_item_bid"], "aggregate":[{"fn":"count","alias":"n"}]}
 ```
 
-### `shifu_bid` in body must match the CLI positional arg
+### Course BID in the body must match the selected course
 
-If you include `shifu_bid` in the JSON body, it must be identical to the `<shifu_bid>` CLI argument. Best practice: omit it from the body and let the CLI inject it.
+If the JSON contains a BID, it must agree with the course selected by the interface. Omit it when supplying the course separately.

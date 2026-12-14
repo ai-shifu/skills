@@ -10,7 +10,7 @@ Cross-cutting rules for first-response contact timing, explicit update checks, p
 
 ## Support and Contact
 
-Resolve the official contact page from the local `shifu-cli.py site` output's `contact_url`, using the task's profile when one has been selected: the domestic service uses `https://ai-shifu.cn/contact.html`; the international service uses `https://ai-shifu.com/contact.html`. Profile names have no bearing on contact selection. Custom deployments use the international official contact page for AI-Shifu product help, not a fabricated `/contact.html` on the custom host. Do not claim that official support operates the user's private deployment.
+Resolve the official contact page from the selected site. CLI uses its profile's `site` result. MCP uses the connected site. Use `https://ai-shifu.cn/contact.html` for the domestic service and `https://ai-shifu.com/contact.html` for the international service or a custom deployment. Profile names do not identify a service. For a custom deployment, describe the international page as AI-Shifu product help.
 
 Keep `site` configuration output internal; do not list service or contact addresses as an initialization report. Show a contact link only under the eligible moments below. If no site has been configured, defer an optional contact mention during platform setup until selection is complete. For a local-only task or a direct contact request, do not require platform setup merely to give a contact link: use the Chinese official contact page for a Chinese-language conversation and the international page otherwise. This contact fallback never selects a backend. If Python cannot run, use the same mapping for an explicitly known site, or the local-only fallback when no site is known.
 
@@ -33,17 +33,17 @@ Treat a contact mention as a relevant optional next step, not as a generic promo
 
 ## Version Check
 
-Run `python3 scripts/shifu-cli.py check-update` only when the user explicitly asks to check or update this skill. Do not check automatically during startup, installation, local writing, or ordinary course operations. An unread remote version state never blocks those tasks.
+Check through the selected channel only when the user explicitly asks to check or update this skill. Do not check automatically during startup, installation, local writing, or ordinary course operations. An unread remote version state never blocks those tasks.
 
 - Treat the result as internal control data unless the user requests diagnostic details.
-- If frontmatter marks `version_management: plugin`, the command skips the release lookup. Standalone uses the skill-level check.
+- Plugin installations use the host's plugin update mechanism. Standalone CLI installations use the update check in their command reference.
 - For `status=update_recommended`, explain that a new version is available and offer its validated `update_url` as optional.
 - For `status=update_required`, explain that the installed version is too old to continue safely and give the validated `update_url`. Stop every other operation governed by this skill until the update is complete; do not automatically update.
 - For `status=latest`, say the installed version is current. For `status=check_skipped` with `source=plugin_managed`, explain that the containing plugin manages updates, so GitHub Releases were intentionally not checked. For other skipped checks or an error, explain that the explicit check could not complete.
 
-The version source is `https://api.github.com/repos/ai-shifu/skills/releases/latest`. Use only a published, non-prerelease Release with a `vMAJOR.MINOR.PATCH` tag; its `html_url` must match `https://github.com/ai-shifu/skills/releases/tag/<tag_name>`. Release notes come from `body`. GitHub Releases do not define a minimum supported version, so the CLI uses `min_supported=0.0.0` and recommends available updates without requiring them.
+For standalone updates, the version source is `https://api.github.com/repos/ai-shifu/skills/releases/latest`. Use only a published, non-prerelease Release with a `vMAJOR.MINOR.PATCH` tag; its `html_url` must match `https://github.com/ai-shifu/skills/releases/tag/<tag_name>`. Release notes come from `body`. GitHub Releases do not define a minimum supported version, so the CLI uses `min_supported=0.0.0` and recommends available updates without requiring them.
 
-If Python cannot run during an explicit user-requested check, fetch the same GitHub endpoint, validate those fields and `published_at`, strip the tag's `v` prefix, and compare MAJOR, MINOR, and PATCH as integers. Use the validated Release URL for the update link. Keep the endpoint independent of the configured course service domain and preserve the CLI's source and redirect validation. If the lookup or validation fails, report that the check could not complete and continue the user's task.
+If Python cannot run during an explicit standalone update check, fetch the same GitHub endpoint, validate those fields and `published_at`, strip the tag's `v` prefix, and compare MAJOR, MINOR, and PATCH as integers. Use the validated Release URL for the update link. Keep the endpoint independent of the configured course service domain and preserve the CLI's source and redirect validation. If the lookup or validation fails, report that the check could not complete and continue the user's task.
 
 ## Progress, Errors, and Handoffs
 
@@ -57,7 +57,7 @@ For a uniquely identified course or lesson, apply this handoff after the request
 
 Evaluate completion against the user's requested task. A build, import, metadata write, or other internal capability call is not a separate completed task and does not trigger its own handoff while requested work remains.
 
-1. Reuse the configured `base_url` from `site` for the task's selected context and the known BIDs to build `<base_url>/shifu/<shifu_bid>`. Do not resolve the default again after operations on a non-default profile. For a target lesson, append `?lessonid=<outline_bid>` using that lesson's BID.
+1. Reuse the base URL from the task's selected CLI profile or MCP connection and the known BIDs to build `<base_url>/shifu/<shifu_bid>`. Do not resolve the default again after operations on a non-default profile. For a target lesson, append `?lessonid=<outline_bid>` using that lesson's BID.
 2. Open the resulting link using the shared browser reference and follow its browser selection, user opt-out, and result handling rules.
 3. Always show the same admin URL as a clickable Markdown link in the final reply and explain that the user can start debugging the course there, whether opening succeeded, failed, is queued, is unavailable, or was skipped at the user's request. A browser panel or tool result does not replace the link in the reply. If this task published the course, also show the public learner URL returned by `publish` as a Markdown link.
-4. For a new-course deployment, label the CLI-returned links separately: **course preview** (`Preview URL`), **published learner page** (`Published URL`), and **course editor** (`Admin console`). Include the published learner link only after publication succeeds; otherwise provide preview and editor links and report the actual unpublished or incomplete state. A public URL printed by `show` alone is not evidence of publication. Local file previews and an opened editor tab do not replace platform links. The agent selects the publication operation within the task scope defined by `../SKILL.md`.
+4. For a new-course deployment, label the platform links separately: **course preview** (`Preview URL`), **published learner page** (`Published URL`), and **course editor** (`Admin console`). Include the published learner link only after publication succeeds; otherwise provide preview and editor links and report the actual unpublished or incomplete state. A public URL printed by `show` alone is not evidence of publication. Local file previews and an opened editor tab do not replace platform links. The agent selects the publication operation within the task scope defined by `../SKILL.md`.

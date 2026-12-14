@@ -14,6 +14,10 @@ from ai_shifu_release.artifacts import (
     write_zip,
 )
 from ai_shifu_release.channels import BuildContext
+from ai_shifu_release.channels.workbuddy_mcp import (
+    selected_skill_contents,
+    validate_connection,
+)
 from ai_shifu_release.config import channel_path
 from ai_shifu_release.skill_metadata import (
     SEMVER,
@@ -94,7 +98,9 @@ def skill_names(plugin: dict) -> list[str]:
         ):
             raise ValueError("WorkBuddy skill references must use skills/<name>")
         if relative.name in names:
-            raise ValueError(f"WorkBuddy skill is declared more than once: {relative.name}")
+            raise ValueError(
+                f"WorkBuddy skill is declared more than once: {relative.name}"
+            )
         names.append(relative.name)
     return names
 
@@ -197,7 +203,9 @@ def validate_workbuddy_package_contents(
             contents[skill_path].decode("utf-8"), skill_path
         )
         if parse_frontmatter(frontmatter).get("name") != name:
-            raise ValueError(f"WorkBuddy skill name does not match its directory: {name}")
+            raise ValueError(
+                f"WorkBuddy skill name does not match its directory: {name}"
+            )
 
     avatar_path = _workbuddy_reference(contents, plugin["avatar"], "avatar")
     avatar = contents[avatar_path]
@@ -235,24 +243,26 @@ def validate_workbuddy_package(root: Path, expected_version: str) -> None:
     validate_workbuddy_package_contents(directory_contents(root), expected_version)
 
 
-def build_workbuddy_artifact(channel: str, context: BuildContext) -> dict:
+def build_workbuddy_artifact(
+    channel: str, context: BuildContext, *, expert_version: str | None = None
+) -> dict:
     overrides = channel_frontmatter_overrides(
         channel, context.skill_name, context.display_name
     )
-    root_name = f"workbuddy-ai-shifu-{context.version}"
+    version = context.version if expert_version is None else expert_version
+    if not SEMVER.fullmatch(version):
+        raise ValueError("WorkBuddy expert version must use X.Y.Z")
+    root_name = f"workbuddy-ai-shifu-{version}"
     stage_dir = context.artifacts / channel / root_name
-    copy_tree(
-        channel_path(context.channels, context.config.workbuddy.template_dir),
-        stage_dir,
-        ignored={"skills", "build-zip.sh"},
-    )
+    template = channel_path(context.channels, context.config.workbuddy.template_dir)
+    copy_tree(template, stage_dir, ignored={"skills", "build-zip.sh"})
     copy_tree(context.channels / "avatars", stage_dir / "avatars")
     stage_plugin_path = stage_dir / ".codebuddy-plugin/plugin.json"
     stage_plugin = json.loads(stage_plugin_path.read_text(encoding="utf-8"))
     names = skill_names(stage_plugin)
     if context.skill_name not in names:
         raise ValueError("WorkBuddy primary skill must be declared in skills")
-    stage_plugin["version"] = context.version
+    stage_plugin["version"] = version
     stage_plugin["author"] = context.publisher
     stage_plugin_path.write_text(
         json.dumps(stage_plugin, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -260,12 +270,38 @@ def build_workbuddy_artifact(channel: str, context: BuildContext) -> dict:
     build_skill_variant(
         context.source_skill, stage_dir / "skills" / context.skill_name, overrides
     )
+    uses_mcp = (
+        "mcpServers" in stage_plugin.get("dependencies", {})
+        or (stage_dir / ".mcp.json").exists()
+    )
+    if expert_version is not None and (
+        stage_plugin["name"] != "ai-shifu" or not uses_mcp
+    ):
+        raise ValueError(
+            "WorkBuddy release requires the ai-shifu expert with native MCP"
+        )
+    production_url = context.config.workbuddy.production_mcp_url
+    if expert_version is not None and not production_url:
+        raise ValueError("WorkBuddy release requires a configured production MCP URL")
+    if uses_mcp:
+        if production_url:
+            mcp_path = stage_dir / ".mcp.json"
+            mcp = json.loads(mcp_path.read_text(encoding="utf-8"))
+            mcp["mcpServers"]["ai-shifu"]["url"] = production_url
+            mcp_path.write_text(
+                json.dumps(mcp, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+        primary = stage_dir / "skills" / context.skill_name
+        files = directory_contents(primary)
+        for path in files.keys() - selected_skill_contents(files).keys():
+            (primary / path).unlink()
     companions = {}
     for name in names:
         if name == context.skill_name:
             continue
         source = context.source_skills[name]
-        copy_tree(source, stage_dir / "skills" / name)
+        packaged = stage_dir / "skills" / name
+        copy_tree(source, packaged)
         companions[name] = {
             "root": f"{root_name}/skills/{name}",
             "source_commit": context.source_commit,
@@ -274,15 +310,22 @@ def build_workbuddy_artifact(channel: str, context: BuildContext) -> dict:
                 for relative, content in directory_contents(source).items()
             },
         }
-    validate_workbuddy_package(stage_dir, context.version)
+    if uses_mcp:
+        validate_connection(
+            directory_contents(stage_dir), stage_plugin, expected_url=production_url
+        )
+    validate_workbuddy_package(stage_dir, version)
     scan_tree(stage_dir)
     archive = context.artifacts / channel / f"{root_name}.zip"
     write_zip(stage_dir, archive, root_name)
     return {
         "archive": context.record_path(archive),
         "sha256": file_hash(archive),
-        "version": context.version,
+        "version": version,
         "embedded_skill_root": f"{root_name}/skills/{context.skill_name}",
         "frontmatter_overrides": overrides,
         "companion_skills": companions,
+        **({"transport": "mcp-oauth"} if uses_mcp else {}),
+        **({"mcp_url": production_url} if uses_mcp and production_url else {}),
+
     }

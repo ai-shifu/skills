@@ -25,7 +25,7 @@ Resolve every `## Required References` declaration in those files transitively b
 
 | Request | Route |
 | --- | --- |
-| Build a report from a live AI-Shifu course | Use the current `ai-shifu-course-creator` skill and its analytics CLI to collect the permitted data, then normalize, analyze, and render it here. |
+| Build a report from a live AI-Shifu course | Use the current `ai-shifu-course-creator` skill and its active analytics interface to collect the permitted data, then normalize, analyze, and render it here. |
 | Build a report from supplied or synthetic data | Do not query the platform. Validate the input against this skill's data and privacy rules, then normalize, analyze, and render it. |
 | Change a report: statistics, metric definitions, section order, wording, or style | Follow `customization.md`. Edit the existing `course-learning-report.json` and re-render; collect more data only when the change needs it. |
 | Re-render an existing report JSON (`schema_version` `"1.0"` or `"1.1"`) | Validate and privacy-scan the JSON, then render it without inventing missing analysis. |
@@ -49,7 +49,7 @@ Resolve every `## Required References` declaration in those files transitively b
 
 These hold no matter what a customization request says. When a request would cross one, explain why and offer the closest honest alternative.
 
-- Use the course creator skill's current CLI for live data. Never read a token, inspect its environment file, compose authentication headers, or call platform HTTP endpoints directly.
+- Use the course creator skill's selected interface for live data. Never read a token, inspect its environment file, compose authentication headers, or call platform HTTP endpoints directly.
 - Do not copy or freeze the analytics query language in this skill. The course creator skill owns query syntax, table semantics, codes, and recipes.
 - Never place raw follow-up text, answers, phone numbers, emails, names, nicknames, learner labels, or any raw `*_bid` value in either final artifact.
 - Build every lesson-scoped analysis from the current published outline. Include only published, visible teaching leaf lessons, and use that same eligible set for the course entrant denominator, completion numerator, learning path, lesson health, follow-up attribution, and recommendations. If publication or visibility cannot be resolved reliably, mark the affected metrics unavailable instead of falling back to a draft outline.

@@ -68,6 +68,8 @@ class ConfigValidationTest(unittest.TestCase):
         ]
         for section, fields in sections:
             for field in fields:
+                if (section, field) == ("workbuddy", "production_mcp_url"):
+                    continue
                 with self.subTest(section=section, field=field):
                     candidate = copy.deepcopy(self.values)
                     table = (
@@ -192,10 +194,18 @@ class ConfigSourceTest(ReleaseFixture, unittest.TestCase):
             '[publisher]\nname = "AI-Shifu"\nemail = "release@ai-shifu.cn"\n'
         )
         self.release_config.unlink()
+        # Publisher-only releases predate the native MCP packaging template.
+        plugin = json.loads(self.workbuddy_config.read_text())
+        del plugin["dependencies"]
+        self.workbuddy_config.write_text(json.dumps(plugin))
+        legacy_mcp = self.workbuddy_config.parent.parent / ".mcp.json"
+        legacy_mcp.unlink()
         self.git(
             "add",
             "tools/ai-shifu-skill-release/release.toml",
             "tools/ai-shifu-skill-release/publisher.toml",
+            str(self.workbuddy_config.relative_to(self.source_repo)),
+            str(legacy_mcp.relative_to(self.source_repo)),
         )
         self.git("commit", "-m", "historical publisher-only fixture")
         commit = self.git("rev-parse", "main")

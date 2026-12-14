@@ -175,6 +175,8 @@ credit-detail <shifu_bid> \
 
 `credit-detail` returns JSON containing `summary` and paginated `rows` for the server-side credit detail join. Date bounds are inclusive. `--scene` accepts a comma-separated subset of `1201`, `1202`, and `1203`; `--usage-type` accepts a subset of `1101` and `1102`; `--limit` is `1..1000`; `--offset` defaults to `0`. The summary covers the full filtered set regardless of pagination. Validation, transport, or business errors exit `1`.
 
+Use the shared analytics recipes as JSON bodies for `analytics-query --dsl-file`. For their credit detail examples map `start_date`, `end_date`, `usage_scene`, and `usage_type` to `--start`, `--end`, `--scene`, and `--usage-type`.
+
 ## Version Sync (pull / status)
 
 ```bash
@@ -292,6 +294,8 @@ build --course-dir ./course-a/ [-o shifu-import.json] \
 `build` compiles the course locally and writes the import JSON to `-o` or `<course-dir>/shifu-import.json`. The shared CLI [automatic update check](#update-check) can query GitHub before compilation; compilation itself needs no platform connection. File discovery, field precedence, directory schemas, and the generated import schema are defined in `course-directory-spec.md`.
 
 `import --new` creates a new course. `import <shifu_bid>` targets an existing course. Both forms send content fields. Existing-course import leaves omitted platform attributes unchanged; new-course import uses platform defaults for omitted attributes.
+
+For an inspected new-course payload, use `import --new --json-file <path>` so the CLI uploads that exact file. The `--course-dir` form recompiles before upload. After a file-based import, pull the new BID into the source directory before issuing another version-aware content write.
 
 Flat JSON imports accept both `build` output and platform `export` output. The complete payload passes [import input validation](course-directory-spec.md#import-input-validation) before any platform request. Course Prompt field precedence, explicit clearing, and omitted-field behavior follow [Course Prompt import compatibility](course-directory-spec.md#course-prompt-import-compatibility).
 

@@ -140,6 +140,8 @@ def zip_subtree_contents(path: Path, root: str) -> dict[str, bytes]:
                 continue
             relative = info.filename[len(prefix) :]
             if relative:
+                if not _safe_zip_path(relative):
+                    raise ValueError(f"Forbidden path under ZIP root: {relative}")
                 contents[relative] = archive.read(info)
     return contents
 
@@ -186,6 +188,17 @@ def write_zip(source: Path, output: Path, root_name: str) -> None:
             archive.writestr(info, path.read_bytes())
 
 
+def _safe_zip_path(name: str) -> bool:
+    relative = PurePosixPath(name)
+    return not (
+        relative.is_absolute()
+        or "\\" in name
+        or re.match(r"^[A-Za-z]:", name)
+        or ".." in relative.parts
+        or is_excluded(relative)
+    )
+
+
 def verify_zip(path: Path) -> None:
     with zipfile.ZipFile(path) as archive:
         names: set[str] = set()
@@ -194,14 +207,7 @@ def verify_zip(path: Path) -> None:
             if name in names:
                 raise ValueError(f"Duplicate ZIP member: {name}")
             names.add(name)
-            relative = PurePosixPath(name)
-            if (
-                relative.is_absolute()
-                or "\\" in name
-                or re.match(r"^[A-Za-z]:", name)
-                or ".." in relative.parts
-                or is_excluded(relative)
-            ):
+            if not _safe_zip_path(name):
                 raise ValueError(f"Forbidden ZIP member in {path.name}: {name}")
             mode = info.external_attr >> 16
             if info.is_dir():

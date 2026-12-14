@@ -41,6 +41,7 @@ class SkillHubConfig:
 @dataclass(frozen=True)
 class WorkBuddyConfig:
     template_dir: str = "channels/workbuddy"
+    production_mcp_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -194,7 +195,14 @@ def _parse(contents: str, tool_root: Path | None = None) -> ReleaseConfig:
         raise ValueError("channels.skillhub.cli_sha256 must be a SHA-256 digest")
 
     workbuddy = _table(channels["workbuddy"], "channels.workbuddy")
-    _keys(workbuddy, {"template_dir"}, "channels.workbuddy")
+    url_keys = {"production_mcp_url"} & workbuddy.keys()
+    _keys(workbuddy, {"template_dir", *url_keys}, "channels.workbuddy")
+    workbuddy_urls = {
+        key: _url(
+            _text(workbuddy, key, "channels.workbuddy"), f"channels.workbuddy.{key}"
+        )
+        for key in url_keys
+    }
     template_dir = _text(workbuddy, "template_dir", "channels.workbuddy")
     doubao = _table(channels["doubao"], "channels.doubao")
     _keys(doubao, {"profile", "workspace_dir"}, "channels.doubao")
@@ -213,7 +221,7 @@ def _parse(contents: str, tool_root: Path | None = None) -> ReleaseConfig:
         publisher=publisher,
         clawhub=ClawHubConfig(**clawhub_values),
         skillhub=SkillHubConfig(**skillhub_values),
-        workbuddy=WorkBuddyConfig(template_dir=template_dir),
+        workbuddy=WorkBuddyConfig(template_dir=template_dir, **workbuddy_urls),
         doubao=DoubaoConfig(profile=profile, workspace_dir=workspace_dir),
     )
 
