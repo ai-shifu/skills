@@ -34,7 +34,7 @@ class DoubaoPackageTest(unittest.TestCase):
         )
         self.assertEqual(
             manifest["extensions"]["com.doubao"]["privacyPolicyUrl"],
-            "https://ai-shifu.cn/privacy.html",
+            "https://app.ai-shifu.cn/privacy",
         )
         self.assertEqual(
             set(manifest), {"name", "version", "description", "extensions"}
