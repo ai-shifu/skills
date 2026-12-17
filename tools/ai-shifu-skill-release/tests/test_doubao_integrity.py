@@ -39,6 +39,18 @@ class DoubaoIntegrityTest(unittest.TestCase):
         shutil.copytree(self.release_dir, copied)
         verify(copied)
 
+    def test_privacy_policy_is_required_in_the_packaged_manifest(self) -> None:
+        with zipfile.ZipFile(self.release_dir / self.record["archive"]) as archive:
+            plugin = json.loads(archive.read("plugin.json"))
+        extension = plugin["extensions"]["com.doubao"]
+        self.assertEqual(
+            extension.pop("privacyPolicyUrl"), self.profile["privacy_policy_url"]
+        )
+        (self.package / "plugin.json").write_text(json.dumps(plugin))
+        ReleaseFixture.refresh_doubao_hashes(self.release_dir, self.report)
+        with self.assertRaisesRegex(ValueError, "plugin.json differs"):
+            verify(self.release_dir)
+
     def test_rejects_icon_symlink_outside_package(self) -> None:
         icon = self.package / doubao.ICON_PATH
         external = self.root / "external.png"
@@ -113,6 +125,25 @@ class DoubaoIntegrityTest(unittest.TestCase):
 
 
 class DoubaoLegacyCompatibilityTest(ReleaseFixture, unittest.TestCase):
+    def test_rebuild_plugin_before_the_privacy_policy_requirement(self) -> None:
+        path = (
+            self.source_repo
+            / "tools/ai-shifu-skill-release/channels/doubao/profile.json"
+        )
+        profile = json.loads(path.read_text())
+        profile["package_format"] = "plugin-v1"
+        del profile["privacy_policy_url"]
+        path.write_text(json.dumps(profile, ensure_ascii=False))
+        self.git("add", str(path.relative_to(self.source_repo)))
+        self.git("commit", "-m", "historical plugin fixture")
+        release = self.build()
+        report = json.loads((release / "release.json").read_text())
+        record = report["artifacts"]["doubao"]
+        with zipfile.ZipFile(release / record["archive"]) as archive:
+            plugin = json.loads(archive.read("plugin.json"))
+        self.assertNotIn("privacyPolicyUrl", plugin["extensions"]["com.doubao"])
+        verify(release)
+
     def test_build_and_verify_historical_profile(self) -> None:
         profile = (
             self.source_repo

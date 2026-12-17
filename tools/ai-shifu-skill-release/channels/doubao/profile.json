@@ -1,10 +1,11 @@
 {
-  "package_format": "plugin-v1",
+  "package_format": "plugin-v2",
   "id": "ai-shifu",
   "name": "AI师傅教学专家",
   "persona_name": "AI师傅教学专家",
   "primary_skill": "ai-shifu-course-creator",
   "avatar": "avatar.png",
+  "privacy_policy_url": "https://app.ai-shifu.cn/privacy",
   "tags": [
     "学习教育"
   ],

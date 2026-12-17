@@ -101,7 +101,9 @@ def _text(table: dict, key: str, location: str) -> str:
     return value
 
 
-def _url(value: str, location: str) -> str:
+def validate_https_url(value: object, location: str) -> str:
+    if not isinstance(value, str) or any(ord(character) < 32 for character in value):
+        raise ValueError(f"{location} must be a valid HTTPS URL")
     try:
         parts = urlsplit(value)
         port = parts.port
@@ -169,7 +171,7 @@ def _parse(contents: str, tool_root: Path | None = None) -> ReleaseConfig:
     clawhub_values = {key: _text(clawhub, key, "channels.clawhub") for key in clawhub}
     if not re.fullmatch(r"[A-Za-z0-9_-]+", clawhub_values["owner"]):
         raise ValueError("channels.clawhub.owner must be a publisher handle")
-    _url(clawhub_values["endpoint"], "channels.clawhub.endpoint")
+    validate_https_url(clawhub_values["endpoint"], "channels.clawhub.endpoint")
     if not re.fullmatch(
         r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.+_-]*",
         clawhub_values["package"],
@@ -187,8 +189,8 @@ def _parse(contents: str, tool_root: Path | None = None) -> ReleaseConfig:
     skillhub_values = {
         key: _text(skillhub, key, "channels.skillhub") for key in skillhub
     }
-    _url(skillhub_values["endpoint"], "channels.skillhub.endpoint")
-    _url(skillhub_values["cli_url"], "channels.skillhub.cli_url")
+    validate_https_url(skillhub_values["endpoint"], "channels.skillhub.endpoint")
+    validate_https_url(skillhub_values["cli_url"], "channels.skillhub.cli_url")
     if not re.fullmatch(r"\d+\.\d+\.\d+", skillhub_values["cli_version"]):
         raise ValueError("channels.skillhub.cli_version must use X.Y.Z")
     if not re.fullmatch(r"[0-9a-f]{64}", skillhub_values["cli_sha256"]):
@@ -198,7 +200,7 @@ def _parse(contents: str, tool_root: Path | None = None) -> ReleaseConfig:
     url_keys = {"production_mcp_url"} & workbuddy.keys()
     _keys(workbuddy, {"template_dir", *url_keys}, "channels.workbuddy")
     workbuddy_urls = {
-        key: _url(
+        key: validate_https_url(
             _text(workbuddy, key, "channels.workbuddy"), f"channels.workbuddy.{key}"
         )
         for key in url_keys
