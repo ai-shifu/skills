@@ -25,7 +25,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install test dependencies
-        run: python3 -m pip install "requests>=2.28" "python-dotenv>=1.0"
+        run: python3 -m pip install "requests>=2.28" "python-dotenv>=1.0" "PyYAML>=6.0"
 
       - name: Validate skill quality
         run: python3 scripts/validate_skill_quality.py
@@ -52,6 +52,33 @@ jobs:
             --tag "v$version" --commit "$GITHUB_SHA" \
             --prepare-only --preview --github-repo "$GITHUB_REPOSITORY" --output preview-assets
           cat preview-assets/notes/release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate skill YAML in the Doubao preview ZIP
+        if: github.event_name == 'pull_request'
+        env:
+          PYTHONPATH: tools/ai-shifu-skill-release/scripts
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          import yaml
+          from ai_shifu_release.github_releases import asset_name
+          from ai_shifu_release.skill_metadata import split_skill_document
+
+          assets = Path("preview-assets")
+          release = json.loads((assets / "release.json").read_bytes())
+          doubao = release["artifacts"]["doubao"]
+          with ZipFile(assets / asset_name("doubao", doubao["archive"])) as archive:
+              for name, skill in doubao["embedded_skills"].items():
+                  path = f"{skill['root']}/SKILL.md"
+                  print(f"Checking {path}", flush=True)
+                  frontmatter, _ = split_skill_document(archive.read(path).decode("utf-8"), path)
+                  fields = yaml.safe_load(frontmatter)
+                  if fields["name"] != name or not isinstance(fields["description"], str):
+                      raise SystemExit(f"{path}: invalid skill name or description")
+          PY
 
       - name: Save PR trial packages
         if: github.event_name == 'pull_request'
