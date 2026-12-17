@@ -23,7 +23,7 @@ from ai_shifu_release.artifacts import (
     zip_subtree_contents,
 )
 from ai_shifu_release.channels import BuildContext, doubao_legacy
-from ai_shifu_release.config import channel_path
+from ai_shifu_release.config import channel_path, validate_https_url
 from ai_shifu_release.skill_metadata import (
     build_skill_variant,
     read_skill_document,
@@ -32,7 +32,7 @@ from ai_shifu_release.skill_metadata import (
     parse_frontmatter as parse_skill_frontmatter,
 )
 
-PLUGIN_FORMAT = "plugin-v1"
+PLUGIN_FORMAT = "plugin-v2"
 ICON_PATH = "./com.doubao/assets/plugin-icon.png"
 MAX_PACKAGE_BYTES = 16 * 1024 * 1024
 MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -63,9 +63,13 @@ def validate_profile(profile: dict) -> None:
     # The profile also owns the manual test scenarios, including for old releases.
     doubao_legacy.validate_profile(profile)
     package_format = profile.get("package_format")
-    if package_format not in (None, PLUGIN_FORMAT):
+    if package_format not in (None, "plugin-v1", PLUGIN_FORMAT):
         raise ValueError(f"Unsupported Doubao package format: {package_format}")
     if package_format == PLUGIN_FORMAT:
+        validate_https_url(
+            profile.get("privacy_policy_url"), "Doubao profile privacy_policy_url"
+        )
+    if package_format is not None:
         if len(profile["id"]) > 64:
             raise ValueError("Doubao plugin name must be at most 64 characters")
         if not 1 <= len(profile["skills"]) <= MAX_SKILLS:
@@ -76,17 +80,18 @@ def validate_profile(profile: dict) -> None:
 
 
 def render_plugin(profile: dict, version: str) -> dict:
+    extension = {
+        "displayName": {"zh": profile["name"]},
+        "displayDescription": {"zh": profile["description"]},
+        "icon": ICON_PATH,
+    }
+    if profile["package_format"] == PLUGIN_FORMAT:
+        extension["privacyPolicyUrl"] = profile["privacy_policy_url"]
     return {
         "name": profile["id"],
         "version": version,
         "description": profile["description"],
-        "extensions": {
-            "com.doubao": {
-                "displayName": {"zh": profile["name"]},
-                "displayDescription": {"zh": profile["description"]},
-                "icon": ICON_PATH,
-            }
-        },
+        "extensions": {"com.doubao": extension},
     }
 
 
@@ -171,7 +176,7 @@ def validate_package(
     source_frontmatter: dict[str, dict[str, str]],
     version: str | None = None,
 ) -> None:
-    if profile.get("package_format") != PLUGIN_FORMAT:
+    if profile.get("package_format") is None:
         return doubao_legacy.validate_package(root, profile, source_frontmatter)
     validate_profile(profile)
     root = root.resolve()
@@ -257,7 +262,7 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
     profile_bytes = profile_path.read_bytes()
     profile = json.loads(profile_bytes)
     validate_profile(profile)
-    if profile.get("package_format") != PLUGIN_FORMAT:
+    if profile.get("package_format") is None:
         return doubao_legacy.build_doubao_artifact(channel, context)
     if context.skill_name != profile["primary_skill"]:
         raise ValueError(

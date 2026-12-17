@@ -33,8 +33,31 @@ class DoubaoPackageTest(unittest.TestCase):
             "./com.doubao/assets/plugin-icon.png",
         )
         self.assertEqual(
+            manifest["extensions"]["com.doubao"]["privacyPolicyUrl"],
+            "https://ai-shifu.cn/privacy.html",
+        )
+        self.assertEqual(
             set(manifest), {"name", "version", "description", "extensions"}
         )
+
+    def test_current_profile_requires_an_https_privacy_policy(self) -> None:
+        profile = self.profile.copy()
+        del profile["privacy_policy_url"]
+        with self.assertRaisesRegex(ValueError, "privacy_policy_url"):
+            doubao.validate_profile(profile)
+        for url in (
+            None,
+            1,
+            "",
+            "/privacy",
+            "http://example.org/privacy",
+            "https:///privacy",
+            "https://user:pass@example.org/privacy",
+        ):
+            with self.subTest(url=url), self.assertRaisesRegex(
+                ValueError, "privacy_policy_url"
+            ):
+                doubao.validate_profile(dict(profile, privacy_policy_url=url))
 
     def test_source_description_and_metadata_are_preserved(self) -> None:
         updates = doubao.skill_overrides(self.profile["skills"][0], self.source)
