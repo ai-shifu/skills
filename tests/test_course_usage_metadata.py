@@ -44,8 +44,11 @@ ADDITIONAL_CLI_RUNTIME_MARKERS = (
     ("ROO_ACTIVE", "roo-code", "Roo Code"),
     ("ROO_CLI_RUNTIME", "roo-code", "Roo Code"),
     ("CLINE_WRAPPER_PATH", "cline", "Cline"),
+    ("MUSE_RELEASE_INFO", "muse-code", "Muse Code"),
     ("COPILOT_CLI", "github-copilot", "GitHub Copilot CLI"),
     ("COPILOT_AGENT_SESSION_ID", "github-copilot", "GitHub Copilot CLI"),
+    ("GEMINI_WORKSPACE_DIR", "gemini-tasks", "Tasks in Gemini"),
+    ("TELEAGENT_CLIENT", "teleagent", "TeleAgent"),
 )
 
 
@@ -81,15 +84,20 @@ class CallerDetectionTests(unittest.TestCase):
             "goose": "Goose",
             "junie": "Junie",
             "pi": "Pi",
+            "muse-code": "Muse Code",
             "cowork": "Claude Cowork",
             "kiro": "Kiro",
             "github-copilot": "GitHub Copilot CLI",
             "replit": "Replit",
+            "bolt": "Bolt",
+            "rork": "Rork",
             "devin": "Devin",
             "instinct": "Instinct",
             "lingguang": "Lingguang",
             "deepseek-harness": "DeepSeek Harness",
             "today": "Today",
+            "gemini-tasks": "Tasks in Gemini",
+            "teleagent": "TeleAgent",
             "zed": "Zed",
             "hi": "hi",
             "sandbase-harness": "SandBase Harness",
@@ -115,6 +123,9 @@ class CallerDetectionTests(unittest.TestCase):
             {"GOOSE_PROVIDER": "synthetic-provider"}, {"CURSOR_TRACE_ID": "synthetic"},
             {"COPILOT_GITHUB_TOKEN": "synthetic-secret"}, {"PATH": "/opt/.pi/agent/bin"},
             {"EXEC_FROM_CONTEXT": "synthetic-context"},
+            {"REPLIT_SESSION": "synthetic"}, {"BOLT_ENV": "synthetic"},
+            {"BOLT_ORIGIN": "synthetic"}, {"BOLT_SERVER_URL": "synthetic"},
+            {"RORK_API_URL": "synthetic"},
         ):
             self.assertEqual(cli._detect_caller_agent(env), "unknown")
         self.assertEqual(cli._detect_caller_agent({"AI_AGENT": " CLAUDE_CODE "}), "claude-code")
@@ -155,6 +166,11 @@ class CallerDetectionTests(unittest.TestCase):
             ({"ROO_ACTIVE": "1", "CLINE_ACTIVE": "1"}, "roo-code"),
             ({"ROO_CLI_RUNTIME": "1", "CLINE_WRAPPER_PATH": "1"}, "roo-code"),
             ({"CLINE_WRAPPER_PATH": "1", "CODEX_THREAD_ID": "1"}, "cline"),
+            ({"JARVIS_IS_ASSIGNED": "1", "MUSE_RELEASE_INFO": "1"}, "muse"),
+            ({"MUSE_RELEASE_INFO": "1", "CLAUDECODE": "1"}, "muse-code"),
+            ({"GEMINI_CLI": "1", "GEMINI_WORKSPACE_DIR": "1"}, "gemini-cli"),
+            ({"CODEX_THREAD_ID": "1", "TELEAGENT_CLIENT": "1"}, "codex"),
+            ({"GEMINI_WORKSPACE_DIR": "1", "TELEAGENT_CLIENT": "1"}, "gemini-tasks"),
             ({"CODEX_THREAD_ID": "1", "COPILOT_CLI": "1"}, "codex"),
             ({"CURSOR_AGENT": "1", "COPILOT_AGENT_SESSION_ID": "1"}, "cursor-cli"),
             ({"COPILOT_CLI": "1", "AGENT_CONTEXT_OUT": "1"}, "github-copilot"),
@@ -541,6 +557,9 @@ class UsageTransportTests(unittest.TestCase):
             ({"AI_AGENT": "qwen-code@", "AGENT": "codex", "QWEN_CODE": private_value}, "unknown", "Unknown Agent"),
             ({"AI_AGENT": "unregistered@private-version", "AGENT": "codex", "ROO_ACTIVE": private_value}, "unknown", "Unknown Agent"),
             ({"TODAY_ENV": private_value}, "today", "Today"),
+            ({"REPLIT_SESSION": private_value}, "unknown", "Unknown Agent"),
+            ({"BOLT_SERVER_URL": private_value}, "unknown", "Unknown Agent"),
+            ({"RORK_API_URL": private_value}, "unknown", "Unknown Agent"),
         ))
         for environment, family, name in cases:
             with self.subTest(environment=environment):

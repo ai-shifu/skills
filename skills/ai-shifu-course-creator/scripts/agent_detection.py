@@ -1,4 +1,4 @@
-"""Local implementation of ai-shifu/detect-agent 0.1.12 (MIT).
+"""Local implementation of ai-shifu/detect-agent 0.1.15 (MIT).
 
 Specification attribution (MIT License):
 Copyright (c) 2026 ai-shifu
@@ -29,8 +29,8 @@ import re
 from collections.abc import Callable, Mapping
 
 
-SPEC_VERSION = "0.1.12"
-SPEC_COMMIT = "e90adc7cb392c602f1a5a354ceba3f3f2cf031e7"
+SPEC_VERSION = "0.1.15"
+SPEC_COMMIT = "4a2b9cfcb724f63915fc1e35f475c79941881052"
 
 # Product spelling is also the bounded CLI display-name contract. Context-only
 # products are reportable only when explicitly declared, not from a context hint.
@@ -60,6 +60,7 @@ AGENT_DISPLAY_NAMES = {
     "goose": "Goose",
     "junie": "Junie",
     "pi": "Pi",
+    "muse-code": "Muse Code",
     "cowork": "Claude Cowork",
     "claude-code": "Claude Code",
     "cursor-cli": "Cursor CLI",
@@ -67,11 +68,15 @@ AGENT_DISPLAY_NAMES = {
     "openclaw": "OpenClaw",
     "github-copilot": "GitHub Copilot CLI",
     "replit": "Replit",
+    "bolt": "Bolt",
+    "rork": "Rork",
     "devin": "Devin",
     "instinct": "Instinct",
     "lingguang": "Lingguang",
     "deepseek-harness": "DeepSeek Harness",
     "today": "Today",
+    "gemini-tasks": "Tasks in Gemini",
+    "teleagent": "TeleAgent",
     "cursor": "Cursor",
     "zed": "Zed",
     "hi": "hi",
@@ -128,6 +133,7 @@ _RUNTIME_RULES = (
     ("goose", ((("GOOSE_TERMINAL", None),),)),
     ("junie", ((("JUNIE_SHIM_PATH", None),),)),
     ("pi", ((("PI_CODING_AGENT", None),),)),
+    ("muse-code", ((("MUSE_RELEASE_INFO", None),),)),
     ("cowork", (
         (("CLAUDE_CODE_IS_COWORK", None), ("CLAUDECODE", None)),
         (("CLAUDE_CODE_IS_COWORK", None), ("CLAUDE_CODE", None)),
@@ -147,6 +153,8 @@ _RUNTIME_RULES = (
     ("lingguang", ((("EXEC_FROM", None),),)),
     ("deepseek-harness", ((("DSH_SHELL", None),),)),
     ("today", ((("TODAY_ENV", None),),)),
+    ("gemini-tasks", ((("GEMINI_WORKSPACE_DIR", None),),)),
+    ("teleagent", ((("TELEAGENT_CLIENT", None),),)),
 )
 
 
@@ -208,8 +216,12 @@ def detect_agent(
         return _result("goose", "context-hint")
     if any(_matches(environment, key, None) for key in ("COPILOT_MODEL", "COPILOT_ALLOW_ALL", "COPILOT_GITHUB_TOKEN")):
         return _result("github-copilot", "context-hint")
-    if _matches(environment, "REPL_ID", None):
+    if any(_matches(environment, key, None) for key in ("REPL_ID", "REPLIT_SESSION")):
         return _result("replit", "context-hint")
+    if any(_matches(environment, key, None) for key in ("BOLT_ENV", "BOLT_ORIGIN", "BOLT_SERVER_URL")):
+        return _result("bolt", "context-hint")
+    if _matches(environment, "RORK_API_URL", None):
+        return _result("rork", "context-hint")
     if filesystem_probe is not None:
         try:
             if filesystem_probe("/opt/.devin"):

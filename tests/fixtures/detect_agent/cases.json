@@ -1,5 +1,5 @@
 {
-  "spec_version": "0.1.12",
+  "spec_version": "0.1.15",
   "cases": [
     {
       "name": "empty environment",
@@ -3774,6 +3774,562 @@
       "expected": {
         "agent_id": null,
         "evidence": "none"
+      }
+    },
+    {
+      "name": "muse code release marker",
+      "env": {
+        "MUSE_RELEASE_INFO": "synthetic"
+      },
+      "expected": {
+        "agent_id": "muse-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "muse code release marker with zero value is non-empty",
+      "env": {
+        "MUSE_RELEASE_INFO": "0"
+      },
+      "expected": {
+        "agent_id": "muse-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "muse code release marker with false value is non-empty",
+      "env": {
+        "MUSE_RELEASE_INFO": "false"
+      },
+      "expected": {
+        "agent_id": "muse-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "muse code release marker with whitespace-only value is non-empty",
+      "env": {
+        "MUSE_RELEASE_INFO": " "
+      },
+      "expected": {
+        "agent_id": "muse-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "muse code empty release marker fails",
+      "env": {
+        "MUSE_RELEASE_INFO": ""
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "muse code user configuration alone fails",
+      "env": {
+        "MUSE_TRANSPORT_TRACE": "1",
+        "MUSE_PERMISSION_PROFILE_FAIL_OPEN": "1"
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "muse code mcp session variable alone fails",
+      "env": {
+        "MUSE_SESSION_ID": "synthetic-session"
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "muse code precedes claude code compatibility marker",
+      "env": {
+        "MUSE_RELEASE_INFO": "synthetic",
+        "CLAUDECODE": "1"
+      },
+      "expected": {
+        "agent_id": "muse-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "muse code precedes cursor cli compatibility marker",
+      "env": {
+        "MUSE_RELEASE_INFO": "synthetic",
+        "CURSOR_AGENT": "1"
+      },
+      "expected": {
+        "agent_id": "muse-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "pi precedes muse code",
+      "env": {
+        "PI_CODING_AGENT": "true",
+        "MUSE_RELEASE_INFO": "synthetic"
+      },
+      "expected": {
+        "agent_id": "pi",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "muse personal agent precedes muse code",
+      "env": {
+        "JARVIS_IS_ASSIGNED": "1",
+        "MUSE_RELEASE_INFO": "synthetic"
+      },
+      "expected": {
+        "agent_id": "muse",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "muse code declaration",
+      "env": {
+        "AI_AGENT": "Muse-Code"
+      },
+      "expected": {
+        "agent_id": "muse-code",
+        "evidence": "declared"
+      }
+    },
+    {
+      "name": "muse code underscore spelling is not an alias",
+      "env": {
+        "AI_AGENT": "muse_code",
+        "MUSE_RELEASE_INFO": "synthetic"
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "declared"
+      }
+    },
+    {
+      "name": "replit session marker is context only",
+      "env": {
+        "REPLIT_SESSION": "synthetic-session"
+      },
+      "expected": {
+        "agent_id": "replit",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "replit empty session marker fails",
+      "env": {
+        "REPLIT_SESSION": ""
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "replit session marker yields to runtime marker",
+      "env": {
+        "REPLIT_SESSION": "synthetic-session",
+        "CODEX_THREAD_ID": "synthetic-thread"
+      },
+      "expected": {
+        "agent_id": "codex",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "bolt environment name is context only",
+      "env": {
+        "BOLT_ENV": "synthetic"
+      },
+      "expected": {
+        "agent_id": "bolt",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "bolt origin is context only",
+      "env": {
+        "BOLT_ORIGIN": "synthetic"
+      },
+      "expected": {
+        "agent_id": "bolt",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "bolt server url is context only",
+      "env": {
+        "BOLT_SERVER_URL": "synthetic"
+      },
+      "expected": {
+        "agent_id": "bolt",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "bolt false value is non-empty",
+      "env": {
+        "BOLT_ENV": "false"
+      },
+      "expected": {
+        "agent_id": "bolt",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "bolt empty alternatives fail",
+      "env": {
+        "BOLT_ENV": "",
+        "BOLT_ORIGIN": "",
+        "BOLT_SERVER_URL": ""
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "bolt workspace yields to runtime marker",
+      "env": {
+        "BOLT_ENV": "synthetic",
+        "CLAUDECODE": "1"
+      },
+      "expected": {
+        "agent_id": "claude-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "replit precedes bolt context",
+      "env": {
+        "REPL_ID": "synthetic",
+        "BOLT_ENV": "synthetic"
+      },
+      "expected": {
+        "agent_id": "replit",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "rork endpoint setting is context only",
+      "env": {
+        "RORK_API_URL": "synthetic"
+      },
+      "expected": {
+        "agent_id": "rork",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "rork empty endpoint setting fails",
+      "env": {
+        "RORK_API_URL": ""
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "bolt precedes rork context",
+      "env": {
+        "BOLT_SERVER_URL": "synthetic",
+        "RORK_API_URL": "synthetic"
+      },
+      "expected": {
+        "agent_id": "bolt",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "rork precedes devin file context",
+      "env": {
+        "RORK_API_URL": "synthetic"
+      },
+      "files": [
+        "/opt/.devin"
+      ],
+      "expected": {
+        "agent_id": "rork",
+        "evidence": "context-hint"
+      }
+    },
+    {
+      "name": "rork endpoint setting yields to runtime marker",
+      "env": {
+        "RORK_API_URL": "synthetic",
+        "CURSOR_AGENT": "1"
+      },
+      "expected": {
+        "agent_id": "cursor-cli",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "bolt declaration",
+      "env": {
+        "AGENT": "bolt"
+      },
+      "expected": {
+        "agent_id": "bolt",
+        "evidence": "declared"
+      }
+    },
+    {
+      "name": "rork declaration",
+      "env": {
+        "AI_AGENT": "rork@1.0"
+      },
+      "expected": {
+        "agent_id": "rork",
+        "evidence": "declared"
+      }
+    },
+    {
+      "name": "factory environment setting is not adopted",
+      "env": {
+        "FACTORY_ENV": "production"
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "gemini-tasks non-empty marker",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": "synthetic-workspace"
+      },
+      "expected": {
+        "agent_id": "gemini-tasks",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "gemini-tasks zero value counts",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": "0"
+      },
+      "expected": {
+        "agent_id": "gemini-tasks",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "gemini-tasks false value counts",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": "false"
+      },
+      "expected": {
+        "agent_id": "gemini-tasks",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "gemini-tasks whitespace value counts",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": " "
+      },
+      "expected": {
+        "agent_id": "gemini-tasks",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "gemini-tasks empty marker fails",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": ""
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "gemini-tasks declaration",
+      "env": {
+        "AGENT": "gemini-tasks"
+      },
+      "expected": {
+        "agent_id": "gemini-tasks",
+        "evidence": "declared"
+      }
+    },
+    {
+      "name": "gemini-tasks versioned declaration",
+      "env": {
+        "AI_AGENT": "gemini-tasks@1.0"
+      },
+      "expected": {
+        "agent_id": "gemini-tasks",
+        "evidence": "declared"
+      }
+    },
+    {
+      "name": "gemini-tasks coexists with gemini-cli",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": "synthetic-workspace",
+        "GEMINI_CLI": "1"
+      },
+      "expected": {
+        "agent_id": "gemini-cli",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "gemini-tasks coexists with codex",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": "synthetic-workspace",
+        "CODEX_THREAD_ID": "synthetic-thread"
+      },
+      "expected": {
+        "agent_id": "codex",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "gemini-tasks coexists with today",
+      "env": {
+        "GEMINI_WORKSPACE_DIR": "synthetic-workspace",
+        "TODAY_ENV": "synthetic"
+      },
+      "expected": {
+        "agent_id": "today",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "gemini api key only is not a marker",
+      "env": {
+        "GEMINI_API_KEY": "synthetic-key"
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "runtime teleagent client marker",
+      "env": {
+        "TELEAGENT_CLIENT": "synthetic-client"
+      },
+      "expected": {
+        "agent_id": "teleagent",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "runtime teleagent accepts zero",
+      "env": {
+        "TELEAGENT_CLIENT": "0"
+      },
+      "expected": {
+        "agent_id": "teleagent",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "runtime teleagent accepts false",
+      "env": {
+        "TELEAGENT_CLIENT": "false"
+      },
+      "expected": {
+        "agent_id": "teleagent",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "runtime teleagent accepts whitespace",
+      "env": {
+        "TELEAGENT_CLIENT": " "
+      },
+      "expected": {
+        "agent_id": "teleagent",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "runtime teleagent empty client",
+      "env": {
+        "TELEAGENT_CLIENT": ""
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "teleagent configuration names only",
+      "env": {
+        "TELEAGENT_DATA_DIR": "synthetic-dir",
+        "TELEAGENT_CONFIG_DIR": "synthetic-config",
+        "SUPER_AGENT_APP_VERSION": "synthetic-version",
+        "TELEAI_MEMORY_ROOT": "synthetic-memory",
+        "XINGCHEN_MEMORY_DIR": "synthetic-memory"
+      },
+      "expected": {
+        "agent_id": null,
+        "evidence": "none"
+      }
+    },
+    {
+      "name": "teleagent coexists with codex",
+      "env": {
+        "TELEAGENT_CLIENT": "synthetic-client",
+        "CODEX_THREAD_ID": "synthetic-thread"
+      },
+      "expected": {
+        "agent_id": "codex",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "teleagent coexists with claude code",
+      "env": {
+        "TELEAGENT_CLIENT": "synthetic-client",
+        "CLAUDECODE": "1"
+      },
+      "expected": {
+        "agent_id": "claude-code",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "teleagent follows gemini tasks",
+      "env": {
+        "TELEAGENT_CLIENT": "synthetic-client",
+        "GEMINI_WORKSPACE_DIR": "synthetic-workspace"
+      },
+      "expected": {
+        "agent_id": "gemini-tasks",
+        "evidence": "runtime-marker"
+      }
+    },
+    {
+      "name": "teleagent declaration",
+      "env": {
+        "AI_AGENT": "TeleAgent"
+      },
+      "expected": {
+        "agent_id": "teleagent",
+        "evidence": "declared"
+      }
+    },
+    {
+      "name": "teleagent versioned declaration",
+      "env": {
+        "AI_AGENT": "teleagent@3.2.0"
+      },
+      "expected": {
+        "agent_id": "teleagent",
+        "evidence": "declared"
       }
     }
   ]
