@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from pathlib import Path
 
+from ai_shifu_release import config, source
 from ai_shifu_release.artifacts import (
     content_hash,
     directory_contents,
@@ -84,6 +86,29 @@ def creator_files(files: dict[str, bytes], access: bytes) -> dict[str, bytes]:
         raise ValueError("Missing platform access reference in source skill")
     selected[ACCESS] = access
     return selected
+
+
+def verify_manual_source(artifact: dict, repository: str, commit: str) -> None:
+    """Check the channel-specific instructions independently of the local manifest."""
+    with tempfile.TemporaryDirectory(prefix="doubao-source-") as temporary:
+        repo = Path(temporary) / "repo"
+        channels = Path(temporary) / "channels"
+        source.fetch_source(repository, repo, commit)
+        settings = config.load_from_source(repo, commit)
+        source.export_tree(
+            repo, commit, f"{config.SOURCE_TOOL_PATH}/channels", channels
+        )
+        profile = config.channel_path(channels, settings.doubao.profile)
+        if profile.read_bytes() != artifact["source_profile_json"].encode("utf-8"):
+            raise ValueError("Doubao MCP profile differs from the source commit")
+        creator = json.loads(artifact["source_profile_json"])["primary_skill"]
+        record = artifact["embedded_skills"][creator]
+        guide = profile.with_name("platform-access.md")
+        if (
+            not guide.is_file()
+            or content_hash(guide.read_bytes()) != record["platform_access_sha256"]
+        ):
+            raise ValueError("Doubao MCP guide differs from the source commit")
 
 
 def verified_creator_variant(

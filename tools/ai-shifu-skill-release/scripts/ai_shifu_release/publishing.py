@@ -13,6 +13,7 @@ from typing import Callable
 
 from . import config as release_config
 from .artifacts import artifact_path
+from .channels import doubao_mcp
 from .release_state import ReleaseContext, ReleaseReport
 
 AUTOMATED_TARGETS = ("clawhub", "skillhub")
@@ -325,6 +326,12 @@ class ManualPublisher:
 
     def plan(self, targets: tuple[str, ...]) -> dict:
         self.release.assert_remote_main(self.runner)
+        if "doubao" in targets:
+            artifact = self.release.metadata["artifacts"]["doubao"]
+            if artifact.get("transport") == "mcp-oauth":
+                doubao_mcp.verify_manual_source(
+                    artifact, self.release.source_repository, self.release.source_commit
+                )
         results = {
             target: self._base_result(target, "pending_manual") for target in targets
         }

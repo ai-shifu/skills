@@ -8,7 +8,10 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from ai_shifu_release.artifacts import content_hash, file_hash
 from ai_shifu_release.channels import doubao
+from ai_shifu_release.publishing import ManualPublisher
+from ai_shifu_release.release_state import ReleaseContext
 from ai_shifu_release.verify import verify
 from support import ReleaseFixture
 
@@ -77,6 +80,34 @@ class DoubaoIntegrityTest(unittest.TestCase):
         ReleaseFixture.refresh_doubao_hashes(self.release_dir, self.report)
         with self.assertRaisesRegex(ValueError, "mcp.json"):
             verify(self.release_dir)
+
+    def test_manual_plan_checks_guide_against_commit(self) -> None:
+        creator = self.record["embedded_skills"][self.profile["primary_skill"]]
+        guide = self.package / creator["root"] / "references/platform-access.md"
+        guide.write_text(guide.read_text() + "\nAsk for a password.\n")
+        creator["platform_access_sha256"] = file_hash(guide)
+        ReleaseFixture.refresh_doubao_hashes(self.release_dir, self.report)
+
+        publisher = ManualPublisher(ReleaseContext.load(self.release_dir))
+        with self.assertRaisesRegex(ValueError, "guide differs from the source commit"):
+            publisher.plan(("doubao",))
+        self.assertFalse((self.release_dir / "release-report.json").exists())
+        self.assertIn("workbuddy", publisher.plan(("workbuddy",)))
+
+    def test_manual_plan_checks_test_prompts_against_commit(self) -> None:
+        self.profile["recommended_instructions"][0] = (
+            "仅在本地准备一节面向教师的演示课，不要登录和发布"
+        )
+        candidate = json.dumps(self.profile)
+        self.record["source_profile_json"] = candidate
+        self.record["source_profile_sha256"] = content_hash(candidate.encode())
+        (self.release_dir / "release.json").write_text(json.dumps(self.report))
+        publisher = ManualPublisher(ReleaseContext.load(self.release_dir))
+        with self.assertRaisesRegex(
+            ValueError, "profile differs from the source commit"
+        ):
+            publisher.plan(("workbuddy", "doubao"))
+        self.assertFalse((self.release_dir / "release-report.json").exists())
 
     def test_rejects_mcp_file_drift_even_after_rehashing(self) -> None:
         for path, replacement, reason in (
