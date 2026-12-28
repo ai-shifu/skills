@@ -22,7 +22,7 @@ from ai_shifu_release.artifacts import (
     write_zip,
     zip_subtree_contents,
 )
-from ai_shifu_release.channels import BuildContext, doubao_legacy
+from ai_shifu_release.channels import BuildContext, doubao_legacy, doubao_mcp
 from ai_shifu_release.config import channel_path, validate_https_url
 from ai_shifu_release.skill_metadata import (
     build_skill_variant,
@@ -32,7 +32,7 @@ from ai_shifu_release.skill_metadata import (
     parse_frontmatter as parse_skill_frontmatter,
 )
 
-PLUGIN_FORMAT = "plugin-v2"
+PRIVACY_FORMATS = ("plugin-v2", doubao_mcp.FORMAT)
 ICON_PATH = "./com.doubao/assets/plugin-icon.png"
 MAX_PACKAGE_BYTES = 16 * 1024 * 1024
 MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -63,12 +63,16 @@ def validate_profile(profile: dict) -> None:
     # The profile also owns the manual test scenarios, including for old releases.
     doubao_legacy.validate_profile(profile)
     package_format = profile.get("package_format")
-    if package_format not in (None, "plugin-v1", PLUGIN_FORMAT):
+    if package_format not in (None, "plugin-v1", *PRIVACY_FORMATS):
         raise ValueError(f"Unsupported Doubao package format: {package_format}")
-    if package_format == PLUGIN_FORMAT:
+    if package_format in PRIVACY_FORMATS:
         validate_https_url(
             profile.get("privacy_policy_url"), "Doubao profile privacy_policy_url"
         )
+    if package_format == doubao_mcp.FORMAT:
+        doubao_mcp.validate_server(profile.get("mcp_server"))
+    elif "mcp_server" in profile:
+        raise ValueError("The Doubao MCP server requires a native MCP profile")
     if package_format is not None:
         if len(profile["id"]) > 64:
             raise ValueError("Doubao plugin name must be at most 64 characters")
@@ -85,8 +89,10 @@ def render_plugin(profile: dict, version: str) -> dict:
         "displayDescription": {"zh": profile["description"]},
         "icon": ICON_PATH,
     }
-    if profile["package_format"] == PLUGIN_FORMAT:
+    if profile["package_format"] in PRIVACY_FORMATS:
         extension["privacyPolicyUrl"] = profile["privacy_policy_url"]
+    if profile["package_format"] == doubao_mcp.FORMAT:
+        extension["mcpServers"] = doubao_mcp.display(profile["mcp_server"])
     return {
         "name": profile["id"],
         "version": version,
@@ -255,6 +261,10 @@ def validate_package(
             raise ValueError(
                 f"Doubao package contains template residue: {path.relative_to(root)}"
             )
+    if profile["package_format"] == doubao_mcp.FORMAT:
+        doubao_mcp.validate_connection(root, profile)
+    elif (root / "mcp.json").exists():
+        raise ValueError("Unexpected MCP connection in a skill-only Doubao plugin")
 
 
 def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
@@ -284,6 +294,11 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
         + "\n",
         encoding="utf-8",
     )
+    uses_mcp = profile["package_format"] == doubao_mcp.FORMAT
+    if uses_mcp:
+        (stage_dir / "mcp.json").write_bytes(
+            doubao_mcp.connection(profile["mcp_server"])
+        )
     embedded_skills = {}
     source_frontmatter = {}
     for skill in profile["skills"]:
@@ -295,12 +310,23 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
         overrides = skill_overrides(skill, metadata)
         destination = stage_dir / "skills" / name
         build_skill_variant(source, destination, overrides)
+        expected = expected_variant_contents(
+            directory_contents(source), overrides, f"Doubao {name}/SKILL.md"
+        )
+        variant = {}
+        if uses_mcp and name == context.skill_name:
+            guide = profile_path.parent / "platform-access.md"
+            if not guide.is_file():
+                raise ValueError("Doubao MCP platform access guide is missing")
+            access = guide.read_bytes()
+            selected = doubao_mcp.creator_files(expected, access)
+            for path in expected.keys() - selected.keys():
+                (destination / path).unlink()
+            (destination / doubao_mcp.ACCESS).write_bytes(access)
+            expected = selected
+            variant["platform_access_sha256"] = content_hash(access)
         assert_contents_equal(
-            directory_contents(destination),
-            expected_variant_contents(
-                directory_contents(source), overrides, f"Doubao {name}/SKILL.md"
-            ),
-            f"doubao {name} directory",
+            directory_contents(destination), expected, f"doubao {name} directory"
         )
         embedded_skills[name] = {
             "root": f"skills/{name}",
@@ -312,6 +338,7 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
             "body_sha256": content_hash(body.encode("utf-8")),
             "tree_sha256": tree_hash(destination),
             "frontmatter_overrides": overrides,
+            **variant,
         }
     scan_tree(stage_dir)
     validate_package(stage_dir, profile, source_frontmatter, context.version)
@@ -328,6 +355,11 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
         "source_profile_json": profile_bytes.decode("utf-8"),
         "source_profile_sha256": content_hash(profile_bytes),
         "embedded_skills": embedded_skills,
+        **(
+            {"transport": "mcp-oauth", "mcp_url": profile["mcp_server"]["url"]}
+            if uses_mcp
+            else {}
+        ),
     }
 
 
@@ -351,6 +383,15 @@ def verify_doubao_artifact(
             artifact, release_dir, skill, source_commit, canonical
         )
     validate_profile(profile)
+    uses_mcp = profile["package_format"] == doubao_mcp.FORMAT
+    if uses_mcp:
+        if (
+            artifact.get("transport") != "mcp-oauth"
+            or artifact.get("mcp_url") != profile["mcp_server"]["url"]
+        ):
+            raise ValueError("Doubao MCP connection differs from the release record")
+    elif "transport" in artifact or "mcp_url" in artifact:
+        raise ValueError("Unexpected Doubao MCP release record")
     if skill["name"] != profile["primary_skill"]:
         raise ValueError("Doubao primary skill does not match release.json")
     directory = artifact_path(release_dir, artifact["directory"])
@@ -387,12 +428,18 @@ def verify_doubao_artifact(
         skill_root = directory / "skills" / name
         if tree_hash(skill_root) != record.get("tree_sha256"):
             raise ValueError(f"doubao {name} tree hash mismatch")
+        source_files = canonical
+        if uses_mcp and name == skill["name"]:
+            access = (skill_root / doubao_mcp.ACCESS).read_bytes()
+            record, source_files = doubao_mcp.verified_creator_variant(
+                record, canonical, access
+            )
         doubao_legacy.verify_embedded_source_variant(
             skill_root, record, overrides, name
         )
         if name == skill["name"]:
             expected = expected_variant_contents(
-                canonical, overrides, f"doubao {name}/SKILL.md"
+                source_files, overrides, f"doubao {name}/SKILL.md"
             )
             assert_contents_equal(
                 directory_contents(skill_root), expected, f"doubao {name} directory"

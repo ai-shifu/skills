@@ -1,0 +1,112 @@
+"""The Doubao connector and its host-managed course creator variant."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from ai_shifu_release.artifacts import (
+    content_hash,
+    directory_contents,
+    manifest_tree_hash,
+)
+from ai_shifu_release.channels.workbuddy_mcp import (
+    REQUIRED_MCP_FILES,
+    selected_skill_contents,
+)
+
+FORMAT = "plugin-v3"
+SERVER = "ai-shifu"
+ACCESS = "references/platform-access.md"
+
+
+def validate_server(server: object) -> None:
+    if not isinstance(server, dict) or set(server) != {
+        "url",
+        "display_name",
+        "display_description",
+    }:
+        raise ValueError("Doubao mcp_server requires only the URL and display fields")
+    if server["url"] != "https://app.ai-shifu.cn/api/mcp":
+        raise ValueError("Doubao MCP must use the production AI-Shifu endpoint")
+    for field, limit in (("display_name", 128), ("display_description", 1024)):
+        value = server[field]
+        if not isinstance(value, str) or not value.strip() or len(value) > limit:
+            raise ValueError(f"Invalid Doubao MCP {field}")
+
+
+def display(server: dict) -> dict:
+    return {
+        SERVER: {
+            "displayName": {"zh": server["display_name"]},
+            "displayDescription": {"zh": server["display_description"]},
+        }
+    }
+
+
+def connection(server: dict) -> bytes:
+    config = {"mcpServers": {SERVER: {"type": "streamable-http", "url": server["url"]}}}
+    return (json.dumps(config, indent=2) + "\n").encode()
+
+
+def validate_connection(root: Path, profile: dict) -> None:
+    path = root / "mcp.json"
+    if not path.is_file() or path.read_bytes() != connection(profile["mcp_server"]):
+        raise ValueError("Doubao mcp.json must declare only the native MCP connection")
+    allowed = {"plugin.json", "mcp.json", "com.doubao/assets/plugin-icon.png"}
+    skills = {item["name"] for item in profile["skills"]}
+    for file in root.rglob("*"):
+        relative = file.relative_to(root)
+        if not file.is_file() or relative.as_posix() in allowed:
+            continue
+        parts = relative.parts
+        if len(parts) < 3 or parts[0] != "skills" or parts[1] not in skills:
+            raise ValueError(f"Unexpected Doubao plugin file: {relative}")
+    creator = root / "skills" / profile["primary_skill"]
+    files = directory_contents(creator)
+    if missing := REQUIRED_MCP_FILES - files.keys():
+        raise ValueError(f"Missing Doubao MCP skill files: {sorted(missing)}")
+    if extra := files.keys() - selected_skill_contents(files).keys():
+        raise ValueError(f"Unexpected standalone files in Doubao: {sorted(extra)}")
+    if (
+        b"`transport: mcp`" not in files[ACCESS]
+        or b"](mcp-reference.md)" not in files[ACCESS]
+        or b"authentication.md" in files[ACCESS]
+        or b"cli-reference.md" in files[ACCESS]
+    ):
+        raise ValueError("Doubao platform access must select MCP")
+
+
+def creator_files(files: dict[str, bytes], access: bytes) -> dict[str, bytes]:
+    """Share the native hosts' local helpers, with a Doubao-specific access guide."""
+    selected = selected_skill_contents(files)
+    if ACCESS not in selected:
+        raise ValueError("Missing platform access reference in source skill")
+    selected[ACCESS] = access
+    return selected
+
+
+def verified_creator_variant(
+    record: dict, canonical: dict[str, bytes], access: bytes
+) -> tuple[dict, dict[str, bytes]]:
+    """Keep the original source proof intact and derive the expected packaged modes and hashes."""
+    source = record.get("source_files")
+    if (
+        not isinstance(source, dict)
+        or manifest_tree_hash(source) != record.get("source_tree_sha256")
+        or source.keys() != canonical.keys()
+        or any(
+            source[p]["sha256"] != content_hash(data) for p, data in canonical.items()
+        )
+    ):
+        raise ValueError("Doubao MCP creator source manifest mismatch")
+    if content_hash(access) != record.get("platform_access_sha256"):
+        raise ValueError("Doubao MCP platform access guide differs from source")
+    selected = creator_files(canonical, access)
+    files = {p: source[p] for p in selected}
+    files[ACCESS] = {**files[ACCESS], "sha256": record["platform_access_sha256"]}
+    return {
+        **record,
+        "source_files": files,
+        "source_tree_sha256": manifest_tree_hash(files),
+    }, selected

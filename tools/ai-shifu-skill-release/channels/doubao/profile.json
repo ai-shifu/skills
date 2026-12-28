@@ -1,5 +1,10 @@
 {
-  "package_format": "plugin-v2",
+  "package_format": "plugin-v3",
+  "mcp_server": {
+    "url": "https://app.ai-shifu.cn/api/mcp",
+    "display_name": "AI师傅课程服务",
+    "display_description": "授权后可查询和编辑你有权限的 AI 师傅课程、上传图片、发布课程，并读取课程学习数据生成报告。"
+  },
   "id": "ai-shifu",
   "name": "AI师傅教学专家",
   "persona_name": "AI师傅教学专家",
@@ -9,16 +14,16 @@
   "tags": [
     "学习教育"
   ],
-  "description": "基于你的教学需求和原始内容(PPT、Word、PDF、txt等)，帮你快速做一门AI一对一互动课",
+  "description": "帮你选题，把资料快速做成一对一互动课，授权后可管理、发布 AI 师傅课程并分析学习数据。",
   "core_scenarios": [
     "从0开始建课：以“为什么要学习AI”为主题，创建一门AI师傅课程",
     "做课方向建议：从想做课的领域出发，通过对话补充经验、案例或已有素材，分析适合的课程方向、目标受众和市场定位",
     "基于已有素材建课：上传自己的PPT、Word、PDF或文本素材，基于素材生成并部署AI师傅课程"
   ],
   "recommended_instructions": [
-    "以“为什么要学习AI”为主题，创建一门AI师傅课程",
+    "以“为什么要学习AI”为主题，仅在本地制作一节互动样课，不登录、不发布",
     "我想做一门跟 AI 相关的课，帮我找找具体什么方向比较好？",
-    "帮我把这份上传的素材转成AI师傅课程"
+    "用AI师傅审核专用账号把这份上传的素材转成新课程草稿，保存后回读，不发布"
   ],
   "recommended_question_en": "Create an AI-Shifu course on why people should learn AI",
   "ai_tags": [
