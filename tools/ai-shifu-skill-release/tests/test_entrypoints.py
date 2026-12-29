@@ -197,6 +197,14 @@ class ReleaseEntrypointTest(unittest.TestCase):
                     )
                     plan = json.loads(planned.stdout)
                     self.assertEqual(set(plan), {"workbuddy", "doubao"})
+                    self.assertEqual(plan["doubao"]["transport"], "mcp-oauth")
+                    self.assertEqual(
+                        plan["doubao"]["mcp_url"], "https://app.ai-shifu.cn/api/mcp"
+                    )
+                    self.assertIn(
+                        "doubao_oauth_and_get_connection",
+                        plan["doubao"]["runtime_tests"]["required_checks"],
+                    )
                     for target in plan.values():
                         self.assertEqual(target["status"], "pending_manual")
                         self.assertTrue(Path(target["upload_path"]).is_file())

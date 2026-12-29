@@ -5,7 +5,9 @@ import json
 import unittest
 from pathlib import Path
 
-from ai_shifu_release.channels import doubao
+from ai_shifu_release import TOOL_ROOT
+from ai_shifu_release.artifacts import directory_contents
+from ai_shifu_release.channels import doubao, doubao_mcp
 from ai_shifu_release.skill_metadata import update_skill_frontmatter
 
 
@@ -39,6 +41,52 @@ class DoubaoPackageTest(unittest.TestCase):
         self.assertEqual(
             set(manifest), {"name", "version", "description", "extensions"}
         )
+        services = manifest["extensions"]["com.doubao"]["mcpServers"]
+        self.assertEqual(set(services), {"ai-shifu"})
+        self.assertEqual(services["ai-shifu"]["displayName"], {"zh": "AI师傅课程服务"})
+        self.assertIn("授权", services["ai-shifu"]["displayDescription"]["zh"])
+
+    def test_mcp_requires_a_valid_server_without_credentials(self) -> None:
+        with self.assertRaisesRegex(ValueError, "native MCP profile"):
+            doubao.validate_profile({**self.profile, "package_format": "plugin-v2"})
+        server = self.profile["mcp_server"]
+        for bad in (
+            None,
+            {**server, "headers": {"Authorization": "Bearer example"}},
+            {**server, "url": "https://other.example/api/mcp"},
+            {**server, "url": server["url"] + "?token=example"},
+            {**server, "display_name": "  "},
+            {**server, "display_description": "x" * 1025},
+        ):
+            with self.subTest(server=bad), self.assertRaisesRegex(ValueError, "Doubao"):
+                doubao.validate_profile({**self.profile, "mcp_server": bad})
+
+    def test_doubao_preserves_the_shared_course_workflows(self) -> None:
+        source = directory_contents(TOOL_ROOT.parents[1] / "skills" / self.source["name"])
+        access = (TOOL_ROOT / "channels/doubao/platform-access.md").read_bytes()
+        files = doubao_mcp.creator_files(source, access)
+        for path in (
+            "SKILL.md",
+            "references/cli/course-directory-spec.md",
+            "references/analytics/guide.md",
+            "references/mcp-reference.md",
+            "references/course-sync.md",
+            "references/course-management.md",
+            "references/build-and-import.md",
+            "scripts/course_workspace.py",
+            "scripts/image_preparation.py",
+            "scripts/requirements.txt",
+        ):
+            self.assertEqual(files[path], source[path], path)
+        for path in (
+            ".env.example",
+            "scripts/shifu-cli.py",
+            "scripts/profile_store.py",
+            "references/authentication.md",
+            "references/cli/cli-reference.md",
+        ):
+            self.assertNotIn(path, files)
+        self.assertEqual(files["references/platform-access.md"], access)
 
     def test_current_profile_requires_an_https_privacy_policy(self) -> None:
         profile = self.profile.copy()

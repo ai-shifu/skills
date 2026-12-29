@@ -8,7 +8,10 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from ai_shifu_release.artifacts import content_hash, file_hash
 from ai_shifu_release.channels import doubao
+from ai_shifu_release.publishing import ManualPublisher
+from ai_shifu_release.release_state import ReleaseContext
 from ai_shifu_release.verify import verify
 from support import ReleaseFixture
 
@@ -38,6 +41,111 @@ class DoubaoIntegrityTest(unittest.TestCase):
         copied = self.root / "copied"
         shutil.copytree(self.release_dir, copied)
         verify(copied)
+
+    def test_native_connection_and_local_tools(self) -> None:
+        self.assertEqual(self.record["transport"], "mcp-oauth")
+        with zipfile.ZipFile(self.release_dir / self.record["archive"]) as archive:
+            self.assertEqual(
+                json.loads(archive.read("mcp.json")),
+                {
+                    "mcpServers": {
+                        "ai-shifu": {
+                            "type": "streamable-http",
+                            "url": "https://app.ai-shifu.cn/api/mcp",
+                        }
+                    }
+                },
+            )
+            creator = "skills/ai-shifu-course-creator/"
+            access = archive.read(creator + "references/platform-access.md").decode()
+            self.assertIn("`transport: mcp`", access)
+            self.assertNotIn("defaults to CLI", access)
+            self.assertNotIn(creator + ".env.example", archive.namelist())
+            self.assertIn(creator + "scripts/course_workspace.py", archive.namelist())
+            self.assertIn(creator + "scripts/image_preparation.py", archive.namelist())
+        self.assertIn(
+            ".env.example",
+            self.record["embedded_skills"][self.profile["primary_skill"]][
+                "source_files"
+            ],
+        )
+
+    def test_rejects_static_credentials_even_after_rehashing(self) -> None:
+        path = self.package / "mcp.json"
+        config = json.loads(path.read_bytes())
+        config["mcpServers"]["ai-shifu"]["headers"] = {
+            "Authorization": "Bearer example"
+        }
+        path.write_text(json.dumps(config, indent=2) + "\n")
+        ReleaseFixture.refresh_doubao_hashes(self.release_dir, self.report)
+        with self.assertRaisesRegex(ValueError, "mcp.json"):
+            verify(self.release_dir)
+
+    def test_manual_plan_checks_guide_against_commit(self) -> None:
+        creator = self.record["embedded_skills"][self.profile["primary_skill"]]
+        guide = self.package / creator["root"] / "references/platform-access.md"
+        guide.write_text(guide.read_text() + "\nAsk for a password.\n")
+        creator["platform_access_sha256"] = file_hash(guide)
+        ReleaseFixture.refresh_doubao_hashes(self.release_dir, self.report)
+
+        publisher = ManualPublisher(ReleaseContext.load(self.release_dir))
+        with self.assertRaisesRegex(ValueError, "guide differs from the source commit"):
+            publisher.plan(("doubao",))
+        self.assertFalse((self.release_dir / "release-report.json").exists())
+        self.assertIn("workbuddy", publisher.plan(("workbuddy",)))
+
+    def test_manual_plan_checks_test_prompts_against_commit(self) -> None:
+        self.profile["recommended_instructions"][0] = (
+            "仅在本地准备一节面向教师的演示课，不要登录和发布"
+        )
+        candidate = json.dumps(self.profile)
+        self.record["source_profile_json"] = candidate
+        self.record["source_profile_sha256"] = content_hash(candidate.encode())
+        (self.release_dir / "release.json").write_text(json.dumps(self.report))
+        publisher = ManualPublisher(ReleaseContext.load(self.release_dir))
+        with self.assertRaisesRegex(
+            ValueError, "profile differs from the source commit"
+        ):
+            publisher.plan(("workbuddy", "doubao"))
+        self.assertFalse((self.release_dir / "release-report.json").exists())
+
+    def test_rejects_mcp_file_drift_even_after_rehashing(self) -> None:
+        for path, replacement, reason in (
+            ("mcp.json", None, "mcp.json"),
+            ("skills/.mcp.json", "{}", "Unexpected Doubao plugin file"),
+            ("com.doubao/auth/ai-shifu.json", "{}", "Unexpected Doubao plugin file"),
+            ("skills/ai-shifu-course-creator/scripts/shifu-cli.py", "", "standalone"),
+            (
+                "skills/ai-shifu-course-creator/references/mcp-reference.md",
+                None,
+                "Missing Doubao MCP",
+            ),
+            (
+                "skills/ai-shifu-course-creator/references/platform-access.md",
+                (self.fixture.skill / "references/platform-access.md").read_text(),
+                "must select MCP",
+            ),
+            (
+                "skills/ai-shifu-course-creator/references/platform-access.md",
+                "Use `transport: mcp` [tools](mcp-reference.md) or ask for a password.",
+                "guide differs",
+            ),
+        ):
+            with self.subTest(path=path):
+                target = self.package / path
+                original = target.read_bytes() if target.exists() else None
+                if replacement is None:
+                    target.unlink()
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(replacement)
+                ReleaseFixture.refresh_doubao_hashes(self.release_dir, self.report)
+                with self.assertRaisesRegex(ValueError, reason):
+                    verify(self.release_dir)
+                if original is None:
+                    target.unlink()
+                else:
+                    target.write_bytes(original)
 
     def test_privacy_policy_is_required_in_the_packaged_manifest(self) -> None:
         with zipfile.ZipFile(self.release_dir / self.record["archive"]) as archive:
@@ -125,6 +233,40 @@ class DoubaoIntegrityTest(unittest.TestCase):
 
 
 class DoubaoLegacyCompatibilityTest(ReleaseFixture, unittest.TestCase):
+    def test_mcp_only_changes_doubao_and_v2_still_verifies(self) -> None:
+        current = self.build()
+        path = (
+            self.source_repo
+            / "tools/ai-shifu-skill-release/channels/doubao/profile.json"
+        )
+        profile = json.loads(path.read_text())
+        profile["package_format"] = "plugin-v2"
+        del profile["mcp_server"]
+        path.write_text(json.dumps(profile, ensure_ascii=False))
+        self.git("add", str(path.relative_to(self.source_repo)))
+        self.git("commit", "-m", "historical skill-only plugin fixture")
+        old = self.build()
+        verify(old)
+        verify(current)
+        old_artifacts = json.loads((old / "release.json").read_text())["artifacts"]
+        new_artifacts = json.loads((current / "release.json").read_text())["artifacts"]
+        for name in ("clawhub", "skillhub", "workbuddy"):
+            self.assertEqual(
+                (old / old_artifacts[name]["archive"]).read_bytes(),
+                (current / new_artifacts[name]["archive"]).read_bytes(),
+                name,
+            )
+        legacy = old_artifacts["doubao"]
+        self.assertNotIn("transport", legacy)
+        with zipfile.ZipFile(old / legacy["archive"]) as archive:
+            self.assertNotIn("mcp.json", archive.namelist())
+            self.assertIn(
+                "skills/ai-shifu-course-creator/.env.example", archive.namelist()
+            )
+            ext = json.loads(archive.read("plugin.json"))["extensions"]["com.doubao"]
+            self.assertIn("privacyPolicyUrl", ext)
+            self.assertNotIn("mcpServers", ext)
+
     def test_rebuild_plugin_before_the_privacy_policy_requirement(self) -> None:
         path = (
             self.source_repo
@@ -132,6 +274,7 @@ class DoubaoLegacyCompatibilityTest(ReleaseFixture, unittest.TestCase):
         )
         profile = json.loads(path.read_text())
         profile["package_format"] = "plugin-v1"
+        del profile["mcp_server"]
         del profile["privacy_policy_url"]
         path.write_text(json.dumps(profile, ensure_ascii=False))
         self.git("add", str(path.relative_to(self.source_repo)))

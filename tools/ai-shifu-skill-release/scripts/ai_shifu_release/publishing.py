@@ -13,6 +13,7 @@ from typing import Callable
 
 from . import config as release_config
 from .artifacts import artifact_path
+from .channels import doubao_mcp
 from .release_state import ReleaseContext, ReleaseReport
 
 AUTOMATED_TARGETS = ("clawhub", "skillhub")
@@ -325,6 +326,12 @@ class ManualPublisher:
 
     def plan(self, targets: tuple[str, ...]) -> dict:
         self.release.assert_remote_main(self.runner)
+        if "doubao" in targets:
+            artifact = self.release.metadata["artifacts"]["doubao"]
+            if artifact.get("transport") == "mcp-oauth":
+                doubao_mcp.verify_manual_source(
+                    artifact, self.release.source_repository, self.release.source_commit
+                )
         results = {
             target: self._base_result(target, "pending_manual") for target in targets
         }
@@ -374,6 +381,18 @@ class ManualPublisher:
                     "privacy_boundary_preserved",
                 ],
             }
+            if artifact.get("transport") == "mcp-oauth":
+                result["transport"] = artifact["transport"]
+                result["mcp_url"] = artifact["mcp_url"]
+                result["runtime_tests"]["required_checks"].extend(
+                    [
+                        "local_authoring_and_sample_report_without_login",
+                        "doubao_oauth_and_get_connection",
+                        "list_courses_and_query_learning_data",
+                        "create_and_read_back_unpublished_test_draft",
+                        "denied_access_stops_online_operations",
+                    ]
+                )
         return result
 
 
