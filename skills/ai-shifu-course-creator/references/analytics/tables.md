@@ -12,7 +12,7 @@ The supported tables for these analytics capabilities, the fields each carries, 
 | `order_orders` | Enrolments / revenue / channel distribution / refund rate / **total spend per learner** | `user_bid`, `status` (501-505, see code table; **paid** = `502`), `payment_channel` (pingxx/stripe/alipay/wechatpay/…), `paid_price` |
 | `var_variable_values` | Learner profile distribution (goals / level / preferences) | `user_bid`, `variable_bid`, `value` (aggregate only — **do not select raw value**; see `privacy-and-presentation.md`) |
 | `shifu_user_archives` | Active learner count / archive rate | `user_bid`, `archived` (0 active / 1 archived) |
-| `bill_daily_usage_metrics` ⚠️ EMPTY | Was designed to hold pre-aggregated daily credit totals. **Currently 0 rows in production** — the `billing.aggregate_daily_usage_metrics` Celery beat job is not yet registered, so nothing populates this table. **Do not query for credit data via this DSL table; use credit detail instead** (server-side bill_usage × credit_ledger_entries join). When the cron is eventually enabled, the previous DSL recipes will work again — until then they always return empty. | `stat_date`, `creator_bid`, `usage_scene` (1201 debug / 1202 preview / 1203 production), `usage_type` (1101 Teaching Agent / 1102 TTS), `provider`, `model`, `billing_metric` (7451 Teaching Agent input / 7452 Teaching Agent cache / 7453 Teaching Agent output), `consumed_credits`, `record_count` |
+| `bill_daily_usage_metrics` | Daily totals where aggregation is enabled. Prefer credit detail for spend by scene. | `stat_date`, `creator_bid`, `usage_scene`, `usage_type` (1101 Teaching Agent / 1102 TTS), `provider`, `model`, `billing_metric` (7451 Teaching Agent input / 7452 Teaching Agent cache / 7453 Teaching Agent output), `consumed_credits`, `record_count` |
 | `user_users` ⚠️ | **Look up nickname by known `user_bid`** / **reverse-look up `user_bid` by phone or email** | `user_bid`, `nickname` (auto PII-redacted), `user_identify` (masked, e.g. `138*****000`); restricted-access rules in `privacy-and-presentation.md` |
 | `shifu_published_shifus` 🆕 | **Current published title for one of my courses** / does the same `shifu_bid` have rename history? | `title`, `created_user_bid`, `created_at`, `updated_at`. **Row-lookup only** — aggregate / group_by are rejected; `title` accepts `op=like` with trailing-% (anti-enumeration: ≥ 2 non-wildcard chars); `limit ≤ 50`; owner-only (auto-filtered to `created_user_bid = <you>`) |
 | `shifu_draft_shifus` 🆕 | **Current draft (editor) title** — useful when the draft has been renamed but not yet re-published, so the published title still lags | Same fields and restrictions as `shifu_published_shifus` |
@@ -147,15 +147,30 @@ Completion rate counts `status = 603` only. "Participating learners" = `status >
 
 > **Common misclassification**: `usage_type = 1102` (TTS) has nothing to do with learner follow-up questions. Follow-ups invoke the Teaching Agent (`usage_type = 1101`); TTS records Listen Mode audio generation. They are independent paths. To measure follow-up question volume, query `learn_generated_blocks(type = 321)`.
 
-## `bill_daily_usage_metrics.usage_scene`
+## Credit usage scenes
 
-| Code | Meaning | Notes |
+The credit detail operation uses these numeric `usage_scene` values. Translate
+them to the user's language. A scene describes the purpose of a call. It
+cannot establish the price, the payer or whether a charge occurred.
+
+| Code | Scene | Meaning |
 | --- | --- | --- |
-| `1201` | Debug | Author debugging in editor (rare) |
-| `1202` | Preview | Author / shared teacher / admin previewing course |
-| `1203` | Learner production | **Real learner learning** |
+| `1203` | `learn` | Learning, listening or asking questions in a course |
+| `1202` | `preview` | Previewing a course, including editor voice previews |
+| `1204` | `tryout` | Testing questions or voices in course settings |
+| `1205` | `publish` | Generating content for publication |
+| `1206` | `profile` | Collecting or updating learner profiles |
+| `1207` | `gateway` | Direct model calls by an authorized client using an AI-Shifu account |
+| `1208` | `system` | Internal processing and evaluations |
 
-> Always add `where usage_scene = 1203` when measuring real learner-driven credit consumption. Omitting it mixes preview activity (author / co-author / admin) into the total.
+Credit detail is scoped to one course. Standalone gateway calls normally
+fall outside it. On updated servers, the historical `1201` filter is an
+alias for tryout. Old servers and raw `bill_daily_usage_metrics.usage_scene`
+rows may still return `1201` (debug) or use `1203` for a broader production
+group. Preserve that uncertainty when interpreting legacy totals. Prefer
+credit detail for historical breakdowns because it can use producer metadata.
+If an older server rejects a new filter, report the limitation. Do not
+silently use unfiltered spend.
 
 ## `bill_daily_usage_metrics.billing_metric`
 

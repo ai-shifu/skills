@@ -3075,9 +3075,8 @@ def cmd_credit_detail(args):
     block (total records, total credits, distinct users, distinct progress
     records, wallet creator bid, time range).
 
-    Use this whenever the user asks about credit consumption — the DSL
-    bill_daily_usage_metrics table is empty in production until the daily
-    aggregation cron is enabled.
+    Use credit detail for individual charges and scene filters. Raw daily
+    aggregates can retain old scene codes.
     """
 
     base_url, token = resolve_auth(args)
@@ -3586,7 +3585,9 @@ def build_parser():
     p.add_argument("--end", help="Inclusive ISO date upper bound, e.g. 2026-05-16")
     p.add_argument("--scene",
                    help="Comma-separated usage_scene codes, e.g. 1202,1203 "
-                        "(1201 debug / 1202 preview / 1203 production)")
+                        "(1202 preview / 1203 learn / 1204 tryout / 1205 publish / "
+                        "1206 profile / 1207 gateway / 1208 system). "
+                        "1201 is a legacy filter for tryout on updated servers.")
     p.add_argument("--usage-type", dest="usage_type",
                    help="Comma-separated usage_type codes, e.g. 1101,1102 "
                         "(1101 AI-Shifu's Teaching Agent / 1102 TTS)")

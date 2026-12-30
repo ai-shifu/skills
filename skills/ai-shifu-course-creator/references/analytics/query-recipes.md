@@ -233,7 +233,7 @@ Use this when the user wants a high-level snapshot of a course rather than one s
 
 ## Credit Consumption (use credit detail)
 
-> The DSL `bill_daily_usage_metrics` recipes that lived here previously are deprecated — that table is empty in production until the daily aggregation job is enabled (details: `tables.md`). Until then `credit-detail` is the only working path for credit data.
+> Use credit detail for current [scene labels and legacy codes](tables.md#credit-usage-scenes).
 
 ### Recipe 8 — Today's credit consumption
 
@@ -251,13 +251,13 @@ Returns `summary` (total credits, distinct users / progress records, wallet crea
 
 `start_date` and `end_date` are inclusive ISO dates. The end date must be on or after the start date.
 
-### Recipe 10 — Production-only spend (exclude preview / debug)
+### Recipe 10 — Learning spend only
 
 ```json
 {"usage_scene": [1203]}
 ```
 
-`--scene` accepts a comma-separated subset of `{1201, 1202, 1203}` (debug / preview / production). Combine with `--start` / `--end` to scope a window.
+For previews and settings tryouts together, pass `{"usage_scene": [1202, 1204]}` or use `--scene 1202,1204` with the CLI. Combine with `--start` and `--end` to scope a window.
 
 ### Recipe 11 — Teaching Agent usage vs TTS usage
 

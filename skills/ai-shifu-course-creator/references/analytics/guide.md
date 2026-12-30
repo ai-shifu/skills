@@ -30,7 +30,7 @@ The question "how many courses do I have?" is answered by the course listing ope
 
 ## Execute the Query
 
-Use the active interface to send the course BID and DSL object. Use the dedicated credit detail operation for spend filters. Scene `1203` is learner spend, `1202` is preview and `1201` is debug. Keep credential handling in the selected connection.
+Use the active interface to send the course BID and DSL object. Use the dedicated credit detail operation for spend filters. Use the [credit usage scenes](tables.md#credit-usage-scenes) to interpret current and historical codes. Keep credential handling in the selected connection.
 
 ## Query Planning
 
@@ -38,7 +38,7 @@ Use the active interface to send the course BID and DSL object. Use the dedicate
 - Use a known course BID in the intended account, or resolve the course from the supplied context. **When the user names a course by title**, complete the applicable Course Metadata lookup in `query-recipes.md` before querying that course. It chooses the current published-title lookup and includes the draft lookup when no published row exists, when the request asks for the draft title, or when it compares published and draft titles. `list` alone is a draft snapshot and can show historical or stale titles.
 - For lesson dimensions, read the selected course outline to establish the `outline_item_bid → name / position` mapping needed for correct filters and readable results.
 - Apply the access restrictions in `privacy-and-presentation.md` to every query, including `user_users`, `generated_content`, and `var_variable_values.value`. Apply its Translation Gate before presenting any result; do not expose raw status codes or BIDs.
-- Credit consumption uses `credit-detail` as specified above rather than the empty daily DSL table.
+- Credit consumption uses `credit-detail` for scene filters and per-charge amounts.
 
 ## Analytics Error Codes
 
@@ -75,7 +75,7 @@ Before constructing any DSL, identify the correct table. Use this map:
 | Orders / revenue / payment channel | `order_orders` | `status = 502` (paid) | `paid_price`, `payment_channel` |
 | Learner profile distribution | `var_variable_values` | see **Recipe 15** | `variable_bid`, `value` (aggregate only!) |
 | Active learner count / archive rate | `shifu_user_archives` | `archived = 0` | `user_bid` |
-| Credit consumption (by day/model/scene) | `bill_daily_usage_metrics` ⚠️ currently empty — use `credit-detail` | `usage_scene = 1203` (learner production) | `consumed_credits`, `stat_date` |
+| Credit consumption (by day/model/scene) | `credit-detail` | `usage_scene = 1203` for learning only | `credits`, `created_at` |
 | **Credit consumption (raw detail)** | **credit detail** | `--scene 1203` | credit detail operation |
 | Look up learner nickname | `user_users` | — | `nickname`, `user_identify` |
 | Current course title | `shifu_published_shifus` | `deleted = 0` (auto-injected) | `title` |
