@@ -75,7 +75,7 @@ Before constructing any DSL, identify the correct table. Use this map:
 | Orders / revenue / payment channel | `order_orders` | `status = 502` (paid) | `paid_price`, `payment_channel` |
 | Learner profile distribution | `var_variable_values` | see **Recipe 15** | `variable_bid`, `value` (aggregate only!) |
 | Active learner count / archive rate | `shifu_user_archives` | `archived = 0` | `user_bid` |
-| Credit consumption (by day/model/scene) | `credit-detail` | `usage_scene = 1203` for spend reported as learning | `credits`, `created_at` |
+| Credit consumption (by day/model/scene) | `credit-detail` | `1203` for spend reported as learning on updated servers. [Older servers group more calls here](tables.md#credit-usage-scenes). | `credits`, `created_at` |
 | **Credit consumption (raw detail)** | **credit detail** | `--scene 1203` | credit detail operation |
 | Look up learner nickname | `user_users` | — | `nickname`, `user_identify` |
 | Current course title | `shifu_published_shifus` | `deleted = 0` (auto-injected) | `title` |

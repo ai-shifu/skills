@@ -257,7 +257,7 @@ Returns `summary` (total credits, distinct users / progress records, wallet crea
 {"usage_scene": [1203]}
 ```
 
-For historical windows, explain the [limits of the learning label](tables.md#credit-usage-scenes) before attributing spend to learners.
+Updated servers use `1203` for the learning scene. Older servers use it for a broader production group. Check the [limits of historical scene labels](tables.md#credit-usage-scenes) before attributing spend to learners, even after an upgrade.
 
 For previews and settings tryouts together, pass `{"usage_scene": [1202, 1204]}` or use `--scene 1202,1204` with the CLI. Combine with `--start` and `--end` to scope a window.
 
