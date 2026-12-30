@@ -48,6 +48,8 @@ class CreditSceneTests(unittest.TestCase):
         for code, name in scenes.items():
             self.assertIn(f"{code} {name}", help_text)
             self.assertIn(f"| `{code}` | `{name}` |", table)
+        reference = (SCRIPT_DIR.parent / "references/cli/cli-reference.md").read_text(encoding="utf-8")
+        self.assertIn("../analytics/tables.md#credit-usage-scenes", reference)
         self.assertIn("1201", help_text)
         codes = [1201, *scenes]
         args = parser.parse_args(["credit-detail", "course", "--scene", ",".join(map(str, codes))])

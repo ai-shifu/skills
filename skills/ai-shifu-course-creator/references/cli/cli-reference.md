@@ -173,7 +173,7 @@ credit-detail <shifu_bid> \
 
 `analytics-query` accepts exactly one of `--dsl` or `--dsl-file`. The positional Shifu BID is injected into the request; an existing `shifu_bid` in the JSON must match it. The complete JSON response is printed to stdout. Exit `0` means business code `0`; exit `1` covers transport, JSON, and nonzero business errors.
 
-`credit-detail` returns JSON containing `summary` and paginated `rows` for the server-side credit detail join. Date bounds are inclusive. `--scene` accepts a comma-separated subset of `1201`, `1202`, and `1203`; `--usage-type` accepts a subset of `1101` and `1102`; `--limit` is `1..1000`; `--offset` defaults to `0`. The summary covers the full filtered set regardless of pagination. Validation, transport, or business errors exit `1`.
+`credit-detail` returns JSON containing `summary` and paginated `rows` for the server-side credit detail join. Date bounds are inclusive. Pass `--scene` a comma-separated list of [credit usage scene codes](../analytics/tables.md#credit-usage-scenes). Updated servers accept `1202` through `1208` and the legacy alias `1201`. Use `--usage-type` for `1101`, `1102` or both. The `--limit` range is `1..1000` and `--offset` defaults to `0`. The summary covers the full filtered set regardless of pagination. Validation, transport, or business errors exit `1`.
 
 Use the shared analytics recipes as JSON bodies for `analytics-query --dsl-file`. For their credit detail examples map `start_date`, `end_date`, `usage_scene`, and `usage_type` to `--start`, `--end`, `--scene`, and `--usage-type`.
 
