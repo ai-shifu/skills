@@ -21,7 +21,7 @@ The course-scoped tables listed above (everything except `user_users`) are autom
 
 `user_users` is a **global** user table (no `shifu_bid` column). Its access restrictions are documented in `privacy-and-presentation.md`.
 
-**Token usage is intentionally not exposed.** Creators can only see _credit_ consumption. The canonical real-time path is credit detail, which the backend joins on the fly from `bill_usage` × `credit_ledger_entries` and returns ABS(amount) as `credits` (positive). When the daily aggregation cron is enabled, `bill_daily_usage_metrics.consumed_credits` will become the path for "by-day trend" DSL queries; until then it is empty and `credit-detail` is the only working path.
+**Token usage is intentionally not exposed.** Creators can only see _credit_ consumption. The canonical real-time path is credit detail, which the backend joins on the fly from `bill_usage` × `credit_ledger_entries` and returns ABS(amount) as `credits` (positive). Daily trend queries can use `bill_daily_usage_metrics.consumed_credits` where the aggregation job has populated the requested dates.
 
 ## Course title is "current published", not "history"
 
@@ -167,8 +167,12 @@ Credit detail is scoped to one course. Standalone gateway calls normally
 fall outside it. On updated servers, the historical `1201` filter is an
 alias for tryout. Old servers and raw `bill_daily_usage_metrics.usage_scene`
 rows may still return `1201` (debug) or use `1203` for a broader production
-group. Preserve that uncertainty when interpreting legacy totals. Prefer
-credit detail for historical breakdowns because it can use producer metadata.
+group. Credit detail can recover historical scenes from producer metadata
+where available.
+
+Even on an updated server, older editor voice previews using published
+settings can remain in `1203`. Report this total as spend classified as
+learning. For historical periods, explain that it can include those previews.
 If an older server rejects a new filter, report the limitation. Do not
 silently use unfiltered spend.
 
@@ -225,7 +229,7 @@ A learner can have multiple progress records for the **same lesson** (`outline_i
 | Amount type | Source | Who pays | How to query |
 | --- | --- | --- | --- |
 | **Course price / revenue** | `order_orders.paid_price` | Learner pays the creator | DSL `order_orders` |
-| **Teaching Agent invocation credit consumption** | `credit_ledger_entries.amount` (joined with `bill_usage` server-side) | Creator's credits are deducted | credit detail (`bill_daily_usage_metrics` is currently empty pending cron registration) |
+| **Teaching Agent invocation credit consumption** | `credit_ledger_entries.amount` (joined with `bill_usage` server-side) | Creator's credits are deducted | credit detail |
 | **Plan / credit pack purchases** | Internal billing tables | Creator recharges credits | not queryable |
 
 If the user asks "how much revenue did my course earn" → DSL `order_orders`. If the user asks "how many credits did I spend / what did it cost" → credit detail. **These are completely different — do not mix them.**
@@ -240,7 +244,7 @@ When in doubt, do not guess — use only the supported tables documented above. 
 | --- | --- | --- |
 | `user_logs` | Does not exist | `learn_generated_blocks` for interaction data, `learn_progress_records` for progress |
 | `logs` / `event_logs` | Does not exist | Same as above |
-| `billing` / `usage` | Does not exist | `bill_daily_usage_metrics` (currently empty) or credit detail |
+| `billing` / `usage` | Does not exist | credit detail or populated daily metrics |
 | `credits` / `credit_logs` | Does not exist | credit detail |
 | `users` | Wrong name (it's `user_users`) | `user_users` |
 | `lessons` / `courses` | Does not exist | `shifu_published_shifus` / `shifu_draft_shifus` for metadata, `learn_progress_records` for learner data |

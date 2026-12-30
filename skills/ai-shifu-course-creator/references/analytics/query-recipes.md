@@ -251,11 +251,13 @@ Returns `summary` (total credits, distinct users / progress records, wallet crea
 
 `start_date` and `end_date` are inclusive ISO dates. The end date must be on or after the start date.
 
-### Recipe 10 — Learning spend only
+### Recipe 10 — Spend reported in the learning scene
 
 ```json
 {"usage_scene": [1203]}
 ```
+
+For historical windows, explain the [limits of the learning label](tables.md#credit-usage-scenes) before attributing spend to learners.
 
 For previews and settings tryouts together, pass `{"usage_scene": [1202, 1204]}` or use `--scene 1202,1204` with the CLI. Combine with `--start` and `--end` to scope a window.
 

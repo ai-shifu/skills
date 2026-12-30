@@ -11,6 +11,16 @@ SKILL_ROOT = Path(__file__).resolve().parents[1] / "skills" / "ai-shifu-course-c
 
 
 class CourseAnalyticsTests(unittest.TestCase):
+    def test_learning_scene_recipe_explains_legacy_voice_previews(self):
+        analytics = SKILL_ROOT / "references/analytics"
+        recipes = (analytics / "query-recipes.md").read_text(encoding="utf-8")
+        recipe = recipes.split("### Recipe 10 —", 1)[1].split("### Recipe 11", 1)[0]
+        self.assertIn('{"usage_scene": [1203]}', recipe)
+        self.assertIn("tables.md#credit-usage-scenes", recipe)
+        tables = (analytics / "tables.md").read_text(encoding="utf-8")
+        self.assertIn("older editor voice previews", tables)
+
+
     def test_learner_distribution_remains_queryable_with_aggregate_privacy(self):
         analytics_root = SKILL_ROOT / "references" / "analytics"
         recipes = (analytics_root / "query-recipes.md").read_text(encoding="utf-8")

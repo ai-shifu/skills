@@ -75,7 +75,7 @@ Before constructing any DSL, identify the correct table. Use this map:
 | Orders / revenue / payment channel | `order_orders` | `status = 502` (paid) | `paid_price`, `payment_channel` |
 | Learner profile distribution | `var_variable_values` | see **Recipe 15** | `variable_bid`, `value` (aggregate only!) |
 | Active learner count / archive rate | `shifu_user_archives` | `archived = 0` | `user_bid` |
-| Credit consumption (by day/model/scene) | `credit-detail` | `usage_scene = 1203` for learning only | `credits`, `created_at` |
+| Credit consumption (by day/model/scene) | `credit-detail` | `usage_scene = 1203` for spend reported as learning | `credits`, `created_at` |
 | **Credit consumption (raw detail)** | **credit detail** | `--scene 1203` | credit detail operation |
 | Look up learner nickname | `user_users` | — | `nickname`, `user_identify` |
 | Current course title | `shifu_published_shifus` | `deleted = 0` (auto-injected) | `title` |
@@ -91,10 +91,12 @@ These are the mistakes that most commonly cause repeated failed queries and wast
 
 ### Pitfall 2 — Credit queries: `credit-detail` vs `bill_daily_usage_metrics`
 
-These are **different tools for different questions**:
-
-- credit detail — raw per-usage detail, server-side join, **always works**. Use for "how many credits did I spend", "what did my learners cost me", per-lesson breakdown.
-- DSL against `bill_daily_usage_metrics` — daily aggregated trends by model/scene/type. **Currently empty in production** (cron not registered). Do not use for credit data — it always returns zero rows.
+- Use credit detail for per-charge and per-lesson amounts. Check the
+  [historical scene caveats](tables.md#credit-usage-scenes) when reporting
+  spending attributed to learners.
+- The DSL table `bill_daily_usage_metrics` contains daily trends by model,
+  scene and type where aggregation is enabled. Empty results can indicate
+  missing aggregates. Check credit detail before reporting zero spend.
 
 ### Pitfall 3 — `where` must be an array, not a single object
 
@@ -105,7 +107,7 @@ The DSL requires `where` to be an array of filter objects, even for a single con
 Do not guess table names — many names sound alike. Always check the supported list in `tables.md` first. Common wrong guesses:
 
 - "user logs" or "user_logs" → does not exist. Use `learn_generated_blocks` for interaction data, `learn_progress_records` for progress data.
-- "billing" or "usage" → `bill_daily_usage_metrics` (currently empty) or credit detail for actual credit data.
+- "billing" or "usage" → use credit detail for actual credit data.
 
 ### Pitfall 5 — Missing `outline_item_bid` in output
 
