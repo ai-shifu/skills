@@ -12,6 +12,8 @@ from ai_shifu_release import artifacts, build, skill_metadata
 from ai_shifu_release import verify as verification
 from ai_shifu_release.channels import doubao as doubao_channel
 from ai_shifu_release.channels import workbuddy
+from ai_shifu_release.publishing import ManualPublisher
+from ai_shifu_release.release_state import ReleaseContext
 from support import ReleaseFixture
 
 TOOL_ROOT = Path(__file__).resolve().parents[1]
@@ -93,36 +95,19 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
         release_dir = self.build()
         report_path = release_dir / "release.json"
         report = json.loads(report_path.read_text())
-        artifact = report["artifacts"]["workbuddy"]
         root = self.extract_workbuddy(release_dir, "tampered-report")
         target = root / "skills/ai-shifu-learning-report/references/guide.md"
         target.write_text("changed report guidance\n")
-        archive = release_dir / artifact["archive"]
-        artifacts.write_zip(root, archive, root.name)
-        artifact["sha256"] = artifacts.file_hash(archive)
-        hashes = [
-            digest
-            for channel in artifacts.CHANNEL_ORDER
-            for digest in artifacts.artifact_hashes(report["artifacts"][channel])
-        ]
-        report["release_sha256"] = artifacts.release_hash(hashes)
-        report_path.write_text(json.dumps(report))
+        self.refresh_expert(release_dir, report, root)
         with self.assertRaisesRegex(
             ValueError, "workbuddy ai-shifu-learning-report source file differs"
         ):
             verification.verify(release_dir)
 
-    def test_workbuddy_manual_plan_checks_rehashed_guide_against_commit(self) -> None:
-        from ai_shifu_release.publishing import ManualPublisher
-        from ai_shifu_release.release_state import ReleaseContext
-
-        release = self.build()
-        report_path = release / "release.json"
-        report = json.loads(report_path.read_text())
+    @staticmethod
+    def refresh_expert(release: Path, report: dict, root: Path) -> None:
         artifact = report["artifacts"]["workbuddy"]
-        root = self.extract_workbuddy(release, "changed-guide")
-        guide = root / "skills/ai-shifu-course-creator/references/platform-access.md"
-        guide.write_text(guide.read_text() + "Changed instructions.\n")
+        report_path = release / "release.json"
         archive = release / artifact["archive"]
         artifacts.write_zip(root, archive, root.name)
         artifact["sha256"] = artifacts.file_hash(archive)
@@ -134,6 +119,16 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
             ]
         )
         report_path.write_text(json.dumps(report))
+
+    def test_workbuddy_manual_plan_checks_rehashed_guide_against_commit(self) -> None:
+        release = self.build()
+        report_path = release / "release.json"
+        report = json.loads(report_path.read_text())
+        artifact = report["artifacts"]["workbuddy"]
+        root = self.extract_workbuddy(release, "changed-guide")
+        guide = root / "skills/ai-shifu-course-creator/references/platform-access.md"
+        guide.write_text(guide.read_text() + "Changed instructions.\n")
+        self.refresh_expert(release, report, root)
         with self.assertRaisesRegex(
             ValueError, "WorkBuddy MCP platform access guide differs"
         ):
@@ -145,6 +140,24 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
             ValueError, "WorkBuddy MCP guide differs from the source commit"
         ):
             publisher.plan(("workbuddy",))
+
+    def test_workbuddy_manual_plan_rejects_disguised_legacy_guide(self) -> None:
+        release = self.build()
+        report_path = release / "release.json"
+        report = json.loads(report_path.read_text())
+        artifact = report["artifacts"]["workbuddy"]
+        root = self.extract_workbuddy(release, "standalone-in-expert")
+        guide = "references/platform-access.md"
+        (root / "skills/ai-shifu-course-creator" / guide).write_bytes(
+            (self.skill / guide).read_bytes()
+        )
+        del artifact["transport"]
+        del artifact["platform_access_sha256"]
+        self.refresh_expert(release, report, root)
+        publisher = ManualPublisher(ReleaseContext.load(release))
+        with self.assertRaisesRegex(ValueError, "WorkBuddy MCP guide differs"):
+            publisher.plan(("workbuddy",))
+        self.assertFalse((release / "release-report.json").exists())
 
     def test_workbuddy_guide_is_pinned_and_required(self) -> None:
         guide = self.workbuddy_config.parents[1] / "platform-access.md"
@@ -183,7 +196,8 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
             (root / "skills/ai-shifu-course-creator" / access).read_bytes(),
             (self.skill / access).read_bytes(),
         )
-        verification.verify(release)
+        publisher = ManualPublisher(ReleaseContext.load(release))
+        self.assertIn("workbuddy", publisher.plan(("workbuddy",)))
 
     def test_workbuddy_rejects_invalid_or_duplicate_skill_references(self) -> None:
         for references in (

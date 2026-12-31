@@ -336,13 +336,9 @@ class ManualPublisher:
                     "Doubao submission requires a bilingual plugin profile"
                 )
         artifacts = self.release.metadata["artifacts"]
-        native = {
-            target: artifacts[target]
-            for target in targets
-            if artifacts[target].get("transport") == "mcp-oauth"
-        }
-        if native:
-            self._verify_manual_sources(native)
+        # The source commit establishes which guides are required, even if the
+        # local release record is missing its transport or guide digest.
+        self._verify_manual_sources({target: artifacts[target] for target in targets})
         results = {
             target: self._base_result(target, "pending_manual") for target in targets
         }
@@ -379,8 +375,12 @@ class ManualPublisher:
                 path = settings.workbuddy.platform_access
                 if path:
                     guide = release_config.channel_path(channels, path)
-                    digest = native["workbuddy"].get("platform_access_sha256")
-                    if not guide.is_file() or file_hash(guide) != digest:
+                    expert = native["workbuddy"]
+                    if (
+                        expert.get("transport") != "mcp-oauth"
+                        or not guide.is_file()
+                        or file_hash(guide) != expert.get("platform_access_sha256")
+                    ):
                         raise ValueError(
                             "WorkBuddy MCP guide differs from the source commit"
                         )

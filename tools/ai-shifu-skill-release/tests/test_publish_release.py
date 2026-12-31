@@ -304,7 +304,14 @@ class PublishReleaseTest(unittest.TestCase):
             context = release_state.ReleaseContext.load(self.release_dir)
         publisher = publishing.ManualPublisher(context, runner=FakeRunner())
 
-        plan = publisher.plan(("workbuddy", "doubao"))
+        with patch.object(publisher, "_verify_manual_sources") as check_sources:
+            plan = publisher.plan(("workbuddy", "doubao"))
+        check_sources.assert_called_once_with(
+            {
+                target: self.metadata["artifacts"][target]
+                for target in ("workbuddy", "doubao")
+            }
+        )
         self.assertEqual(plan["workbuddy"]["status"], "pending_manual")
         self.assertEqual(
             plan["doubao"]["embedded_skills"],
