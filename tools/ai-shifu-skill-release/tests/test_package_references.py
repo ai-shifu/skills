@@ -61,6 +61,13 @@ part
         with self.assertRaisesRegex(ValueError, "gone.md"):
             validate_references("skillhub", files, standalone="creator")
 
+    def test_reference_definition_accepts_a_following_destination_line(self):
+        files = {"SKILL.md": b"[Guide][g]\n[g]:\n  references/guide.md"}
+        with self.assertRaisesRegex(ValueError, "references/guide.md"):
+            validate_references("clawhub", files, standalone="creator")
+        files["references/guide.md"] = b"# Guide"
+        validate_references("clawhub", files, standalone="creator")
+
     def test_links_headings_and_examples(self):
         files = {
             "SKILL.md": b"""# Local

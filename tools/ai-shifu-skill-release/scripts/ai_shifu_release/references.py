@@ -12,7 +12,7 @@ from .markdown import heading_slugs, markdown_without_fenced_code_or_html_commen
 # Match equal-length backtick runs within one paragraph, including soft line breaks.
 INLINE = re.compile(r"(?<!`)(`+)(?!`)((?:[^\n]|\n(?![ \t]*\n))+?)(?<!`)\1(?!`)")
 LINK = re.compile(
-    r"(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]+)(?:<([^>\n]+)>|([^()\s]+))",
+    r"(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]*(?:\n[ \t]*)?)(?:<([^>\n]+)>|([^()\s]+))",
     re.MULTILINE,
 )
 CODE_PATH = re.compile(
