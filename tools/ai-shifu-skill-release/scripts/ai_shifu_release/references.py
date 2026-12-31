@@ -9,7 +9,8 @@ from urllib.parse import unquote, urlsplit
 
 from .markdown import heading_slugs, markdown_without_fenced_code_or_html_comments
 
-INLINE = re.compile(r"(?<!`)(`+)(.+?)\1(?!`)")
+# Match equal-length backtick runs within one paragraph, including soft line breaks.
+INLINE = re.compile(r"(?<!`)(`+)(?!`)((?:[^\n]|\n(?![ \t]*\n))+?)(?<!`)\1(?!`)")
 LINK = re.compile(
     r"(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]+)(?:<([^>\n]+)>|([^()\s]+))",
     re.MULTILINE,
@@ -48,7 +49,7 @@ def _targets(prose: str) -> Iterator[tuple[str, bool]]:
             and prose[match.start() - 1] == "["
         ):
             continue
-        path = match[2]
+        path = match[2].replace("\n", " ").strip()
         if command := HELPER.match(path):
             yield command[1], True
         elif (

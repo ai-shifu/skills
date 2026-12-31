@@ -49,6 +49,18 @@ part
         with self.assertRaisesRegex(ValueError, "missing heading"):
             validate_references("clawhub", files, standalone="creator")
 
+    def test_multiline_code_spans_hide_examples_but_not_following_links(self):
+        files = {
+            "SKILL.md": b"Example: `line\n[Old](missing.md)` and ``a ` span\n[Sample](sample.md)``",
+        }
+        validate_references("skillhub", files, standalone="creator")
+        files["SKILL.md"] += b"\n[Real](gone.md)"
+        with self.assertRaisesRegex(ValueError, "gone.md"):
+            validate_references("skillhub", files, standalone="creator")
+        files["SKILL.md"] = b"Unclosed `span\n\n[Real](gone.md)\n`"
+        with self.assertRaisesRegex(ValueError, "gone.md"):
+            validate_references("skillhub", files, standalone="creator")
+
     def test_links_headings_and_examples(self):
         files = {
             "SKILL.md": b"""# Local
