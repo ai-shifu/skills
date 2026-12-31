@@ -11,8 +11,8 @@ from .markdown import heading_slugs, markdown_without_fenced_code_or_html_commen
 
 # Match equal-length backtick runs within one paragraph, including soft line breaks.
 INLINE = re.compile(r"(?<!`)(`+)(?!`)((?:[^\n]|\n(?![ \t]*\n))+?)(?<!`)\1(?!`)")
-LINK = re.compile(
-    r"(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]*(?:\n[ \t]*)?)(?:<([^>\n]+)>|([^()\s]+))",
+LINK_START = re.compile(
+    r"(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:[ \t]*(?:\n[ \t]*)?)(?:<([^>\n]+)>)?",
     re.MULTILINE,
 )
 CODE_PATH = re.compile(
@@ -37,10 +37,36 @@ REPORT_DATA = "skills/ai-shifu-learning-report/references/data-collection.md"
 CREATOR_ROOT = "skills/ai-shifu-course-creator/"
 
 
+def _destinations(prose: str) -> Iterator[str]:
+    """Read angle-delimited paths or bare Markdown destinations with balanced parentheses."""
+    for match in LINK_START.finditer(prose):
+        if match[1]:
+            yield re.sub(r"\\([()])", r"\1", match[1])
+            continue
+        depth = 0
+        pos = match.end()
+        value = []
+        while pos < len(prose) and not prose[pos].isspace():
+            char = prose[pos]
+            if char == "\\" and pos + 1 < len(prose) and prose[pos + 1] in "()\\":
+                pos += 1
+                char = prose[pos]
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                if not depth:
+                    break
+                depth -= 1
+            value.append(char)
+            pos += 1
+        if value and not depth:
+            yield "".join(value)
+
+
 def _targets(prose: str) -> Iterator[tuple[str, bool]]:
     """Yield explicit Markdown destinations and backticked navigation separately."""
-    for match in LINK.finditer(INLINE.sub("", prose)):
-        yield match[1] or match[2], False
+    for target in _destinations(INLINE.sub("", prose)):
+        yield target, False
     for match in INLINE.finditer(prose):
         # A link label can quote a filename that is only descriptive.
         if (

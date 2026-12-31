@@ -68,6 +68,21 @@ part
         files["references/guide.md"] = b"# Guide"
         validate_references("clawhub", files, standalone="creator")
 
+    def test_balanced_and_escaped_parentheses_do_not_truncate_destinations(self):
+        files = {
+            "SKILL.md": (
+                rb"[Guide](references/my(guide).md)[More](references/a(b(c)).md) "
+                rb"[Other](references/my\(guide\).md#topic) [File](<my (file).md>)"
+            ),
+            "references/my(guide).md": b"# Topic",
+            "references/a(b(c)).md": b"# More",
+            "my (file).md": b"# File",
+        }
+        validate_references("skillhub", files, standalone="creator")
+        del files["references/my(guide).md"]
+        with self.assertRaisesRegex(ValueError, r"my\(guide\)\.md"):
+            validate_references("skillhub", files, standalone="creator")
+
     def test_links_headings_and_examples(self):
         files = {
             "SKILL.md": b"""# Local
