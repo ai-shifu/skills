@@ -293,8 +293,12 @@ def build_workbuddy_artifact(
             )
         primary = stage_dir / "skills" / context.skill_name
         files = directory_contents(primary)
-        for path in files.keys() - selected_skill_contents(files).keys():
+        selected = selected_skill_contents(files)
+        for path in files.keys() - selected.keys():
             (primary / path).unlink()
+        for path, data in selected.items():
+            if data != files[path]:
+                (primary / path).write_bytes(data)
     companions = {}
     for name in names:
         if name == context.skill_name:

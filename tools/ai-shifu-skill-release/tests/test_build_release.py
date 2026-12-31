@@ -182,6 +182,12 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
                 skill_file = archive.read(
                     f"{expected_root}/skills/ai-shifu-course-creator/SKILL.md"
                 ).decode()
+                guide = archive.read(
+                    f"{expected_root}/skills/ai-shifu-course-creator/references/platform-access.md"
+                )
+                self.assertIn(b"mcp-reference.md", guide)
+                self.assertNotIn(b"authentication.md", guide)
+                self.assertNotIn(b"cli-reference.md", guide)
                 self.assertNotIn(f"{expected_root}/skills/ai-shifu-course-creator/.env.example",archive.namelist())
                 config=json.loads(archive.read(f"{expected_root}/.mcp.json"))
                 self.assertEqual(config["mcpServers"]["ai-shifu"]["x-workbuddy"]["auth"],{"type":"oauth"})

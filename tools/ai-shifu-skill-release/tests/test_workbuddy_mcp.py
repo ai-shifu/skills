@@ -1,4 +1,4 @@
-"""Check that the WorkBuddy expert selects the shared MCP guidance verbatim."""
+"""Check that the WorkBuddy expert selects the shared MCP guidance."""
 
 import json
 import unittest
@@ -27,10 +27,19 @@ class NativeConnectionTests(unittest.TestCase):
         self.assertIn("references/authentication.md", source)
         self.assertNotIn("references/authentication.md", output)
         self.assertTrue(REQUIRED_MCP_FILES <= output.keys())
-        self.assertEqual(output, {path: source[path] for path in output})
+        for path in output.keys() - {"references/platform-access.md"}:
+            self.assertEqual(output[path], source[path], path)
         access = output["references/platform-access.md"].decode()
-        self.assertIn("defaults to CLI", access)
+        self.assertNotIn("defaults to CLI", access)
+        for reference in ("authentication.md", "cli/cli-reference.md"):
+            self.assertIn(reference, source["references/platform-access.md"].decode())
+            self.assertNotIn(reference, access)
+            self.assertNotIn("references/" + reference, output)
         self.assertIn("transport: mcp", access)
+        for path, data in output.items():
+            if path.endswith(".md"):
+                self.assertNotIn(b"authentication.md", data, path)
+                self.assertNotIn(b"cli-reference.md", data, path)
         self.assertIn(
             "](references/image-authoring.md#asset-intake)",
             output["SKILL.md"].decode(),
