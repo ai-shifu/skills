@@ -92,6 +92,7 @@ class PublishReleaseTest(unittest.TestCase):
                     "version": "1.2.3",
                     "source_profile_json": json.dumps(
                         {
+                            "package_format": "plugin-v4",
                             "recommended_instructions": [
                                 "Released instruction one",
                                 "Released instruction two",

@@ -1,12 +1,15 @@
 {
-  "package_format": "plugin-v3",
+  "package_format": "plugin-v4",
   "mcp_server": {
     "url": "https://app.ai-shifu.cn/api/mcp",
-    "display_name": "AI师傅课程服务",
-    "display_description": "授权后可查询和编辑你有权限的 AI 师傅课程、上传图片、发布课程，并读取课程学习数据生成报告。"
+    "display_name": "AI 师傅课程服务",
+    "display_name_en": "AI-Shifu Course Service",
+    "display_description": "授权后可查询和编辑你有权限的 AI 师傅课程、上传图片、发布课程，并读取课程学习数据生成报告。",
+    "display_description_en": "After authorization, view and edit courses you manage, upload images, publish courses, and generate reports from learning data."
   },
   "id": "ai-shifu",
-  "name": "AI师傅教学专家",
+  "name": "AI 师傅教学专家",
+  "name_en": "AI-Shifu Teaching Expert",
   "persona_name": "AI师傅教学专家",
   "primary_skill": "ai-shifu-course-creator",
   "avatar": "avatar.png",
@@ -15,6 +18,7 @@
     "学习教育"
   ],
   "description": "帮你选题，把资料快速做成一对一互动课，授权后可管理、发布 AI 师傅课程并分析学习数据。",
+  "description_en": "Choose a topic and turn your materials into interactive one-on-one lessons. Connect AI-Shifu to manage and publish courses and analyze learning data.",
   "core_scenarios": [
     "从0开始建课：以“为什么要学习AI”为主题，创建一门AI师傅课程",
     "做课方向建议：从想做课的领域出发，通过对话补充经验、案例或已有素材，分析适合的课程方向、目标受众和市场定位",

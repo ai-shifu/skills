@@ -45,6 +45,13 @@ class DoubaoIntegrityTest(unittest.TestCase):
     def test_native_connection_and_local_tools(self) -> None:
         self.assertEqual(self.record["transport"], "mcp-oauth")
         with zipfile.ZipFile(self.release_dir / self.record["archive"]) as archive:
+            extension = json.loads(archive.read("plugin.json"))["extensions"][
+                "com.doubao"
+            ]
+            for display in (extension, extension["mcpServers"]["ai-shifu"]):
+                for key in ("displayName", "displayDescription"):
+                    for language in ("zh", "en"):
+                        self.assertTrue(display[key][language].strip())
             self.assertEqual(
                 json.loads(archive.read("mcp.json")),
                 {
@@ -159,6 +166,15 @@ class DoubaoIntegrityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "plugin.json differs"):
             verify(self.release_dir)
 
+    def test_rejects_missing_english_display_after_rehashing(self) -> None:
+        path = self.package / "plugin.json"
+        manifest = json.loads(path.read_text())
+        del manifest["extensions"]["com.doubao"]["displayName"]["en"]
+        path.write_text(json.dumps(manifest, ensure_ascii=False))
+        ReleaseFixture.refresh_doubao_hashes(self.release_dir, self.report)
+        with self.assertRaisesRegex(ValueError, "plugin.json differs"):
+            verify(self.release_dir)
+
     def test_rejects_icon_symlink_outside_package(self) -> None:
         icon = self.package / doubao.ICON_PATH
         external = self.root / "external.png"
@@ -194,6 +210,17 @@ class DoubaoIntegrityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "legacy partner"):
             doubao.validate_package(self.package, self.profile, self.source_frontmatter)
 
+    def test_rejects_placeholder_and_cross_skill_links(self) -> None:
+        skill = self.package / "skills/ai-shifu-course-creator/SKILL.md"
+        original = skill.read_text()
+        for target in ("url", "../course-direction-advisor/SKILL.md"):
+            with self.subTest(target=target):
+                skill.write_text(original + f"\n![example]({target})\n")
+                with self.assertRaisesRegex(ValueError, "skill reference"):
+                    doubao.validate_package(
+                        self.package, self.profile, self.source_frontmatter
+                    )
+
     def test_rejects_oversized_file_and_too_many_entries(self) -> None:
         extra = self.package / "large.bin"
         extra.write_bytes(b"x" * (doubao.MAX_FILE_BYTES + 1))
@@ -227,12 +254,33 @@ class DoubaoIntegrityTest(unittest.TestCase):
         with patch.object(doubao, "MAX_FILE_BYTES", 1000):
             with self.assertRaisesRegex(ValueError, "exceeding 2 MiB"):
                 doubao.validate_archive_limits(archive)
-        with patch.object(doubao, "MAX_PACKAGE_BYTES", 1000):
-            with self.assertRaisesRegex(ValueError, "16 MiB uncompressed"):
-                doubao.validate_archive_limits(archive)
+        with self.assertRaisesRegex(ValueError, "1000 bytes uncompressed"):
+            doubao.validate_archive_limits(archive, limit=1000)
 
 
 class DoubaoLegacyCompatibilityTest(ReleaseFixture, unittest.TestCase):
+    def test_v3_remains_verifiable_but_cannot_be_planned_for_submission(self) -> None:
+        path = (
+            self.source_repo
+            / "tools/ai-shifu-skill-release/channels/doubao/profile.json"
+        )
+        profile = json.loads(path.read_text())
+        profile["package_format"] = "plugin-v3"
+        del profile["name_en"], profile["description_en"]
+        del (
+            profile["mcp_server"]["display_name_en"],
+            profile["mcp_server"]["display_description_en"],
+        )
+        path.write_text(json.dumps(profile, ensure_ascii=False))
+        self.git("add", str(path.relative_to(self.source_repo)))
+        self.git("commit", "-m", "historical Chinese-only MCP fixture")
+        old = self.build()
+        verify(old)
+        publisher = ManualPublisher(ReleaseContext.load(old))
+        with self.assertRaisesRegex(ValueError, "bilingual"):
+            publisher.plan(("doubao",))
+        self.assertIn("workbuddy", publisher.plan(("workbuddy",)))
+
     def test_mcp_only_changes_doubao_and_v2_still_verifies(self) -> None:
         current = self.build()
         path = (

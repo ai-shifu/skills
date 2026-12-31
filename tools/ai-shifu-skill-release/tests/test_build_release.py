@@ -449,7 +449,7 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
         ):
             verification.verify(release_dir)
         record["source_profile_json"] = record["source_profile_json"].replace(
-            "AI师傅教学专家", "Changed profile", 1
+            "AI 师傅教学专家", "Changed profile", 1
         )
         report_path.write_text(json.dumps(report), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "source profile is missing or differs"):

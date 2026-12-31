@@ -32,15 +32,29 @@ from ai_shifu_release.skill_metadata import (
     parse_frontmatter as parse_skill_frontmatter,
 )
 
-PRIVACY_FORMATS = ("plugin-v2", doubao_mcp.FORMAT)
+PRIVACY_FORMATS = ("plugin-v2", *doubao_mcp.FORMATS)
 ICON_PATH = "./com.doubao/assets/plugin-icon.png"
 MAX_PACKAGE_BYTES = 16 * 1024 * 1024
+MAX_EXPANDED_BYTES = 8 * 1024 * 1024
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_ENTRIES = 1024
 MAX_SKILLS = 10
+LOCAL_LINK = re.compile(r"\]\(([^()\s]+)\)")
+INTERNAL_ADDRESS = re.compile(
+    r"\b(?:localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)\b|\bfdae:",
+    re.IGNORECASE,
+)
 
 
-def validate_archive_limits(archive: Path) -> None:
+def expanded_limit(profile: dict) -> int:
+    return (
+        MAX_EXPANDED_BYTES
+        if profile["package_format"] == doubao_mcp.FORMAT
+        else MAX_PACKAGE_BYTES
+    )
+
+
+def validate_archive_limits(archive: Path, *, limit: int = MAX_EXPANDED_BYTES) -> None:
     if archive.stat().st_size > MAX_PACKAGE_BYTES:
         raise ValueError("Doubao plugin ZIP exceeds 16 MiB")
     with zipfile.ZipFile(archive) as bundle:
@@ -49,14 +63,37 @@ def validate_archive_limits(archive: Path) -> None:
             raise ValueError("Doubao plugin exceeds 1024 ZIP entries")
         if any(entry.file_size > MAX_FILE_BYTES for entry in entries):
             raise ValueError("Doubao plugin ZIP contains a file exceeding 2 MiB")
-        if sum(entry.file_size for entry in entries) > MAX_PACKAGE_BYTES:
-            raise ValueError("Doubao plugin ZIP exceeds 16 MiB uncompressed")
+        if sum(entry.file_size for entry in entries) > limit:
+            raise ValueError(f"Doubao plugin ZIP exceeds {limit} bytes uncompressed")
 
 
 def load_profile(path: Path) -> dict:
     profile = json.loads(path.read_text(encoding="utf-8"))
     validate_profile(profile)
     return profile
+
+
+def validate_display(name: object, description: object, field: str) -> None:
+    if not isinstance(name, str) or not name.strip() or len(name.encode()) >= 64:
+        raise ValueError(f"Doubao {field} name must be nonblank and under 64 bytes")
+    if re.search(r"MCP|CLI|Agent|连接器|智能体", name, re.IGNORECASE):
+        raise ValueError(f"Doubao {field} name contains a reserved term")
+    boundaries = re.findall(
+        r"(?<=[\u4e00-\u9fff])\s*(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])\s*(?=[\u4e00-\u9fff])",
+        name,
+    )
+    if any(space != " " for space in boundaries):
+        raise ValueError(
+            f"Doubao {field} name requires a space between Chinese and Latin letters or digits"
+        )
+    if (
+        not isinstance(description, str)
+        or not description.strip()
+        or len(description.encode()) > 1024
+    ):
+        raise ValueError(
+            f"Doubao {field} description must be nonblank and at most 1024 bytes"
+        )
 
 
 def validate_profile(profile: dict) -> None:
@@ -69,30 +106,68 @@ def validate_profile(profile: dict) -> None:
         validate_https_url(
             profile.get("privacy_policy_url"), "Doubao profile privacy_policy_url"
         )
-    if package_format == doubao_mcp.FORMAT:
-        doubao_mcp.validate_server(profile.get("mcp_server"))
+    if package_format in doubao_mcp.FORMATS:
+        doubao_mcp.validate_server(
+            profile.get("mcp_server"), bilingual=package_format == doubao_mcp.FORMAT
+        )
     elif "mcp_server" in profile:
         raise ValueError("The Doubao MCP server requires a native MCP profile")
-    if package_format is not None:
-        if len(profile["id"]) > 64:
-            raise ValueError("Doubao plugin name must be at most 64 characters")
-        if not 1 <= len(profile["skills"]) <= MAX_SKILLS:
-            raise ValueError("Doubao plugin must contain at most 10 skills")
-        for item in profile["skills"]:
-            if len(item["name"]) > 64 or len(item["display_name"]) > 128:
-                raise ValueError("Doubao skill name or display name is too long")
+    if package_format is None:
+        return
+    if len(profile["id"]) > 64:
+        raise ValueError("Doubao plugin name must be at most 64 characters")
+    if not 1 <= len(profile["skills"]) <= MAX_SKILLS:
+        raise ValueError("Doubao plugin must contain at most 10 skills")
+    for item in profile["skills"]:
+        if len(item["name"]) > 64 or len(item["display_name"]) > 128:
+            raise ValueError("Doubao skill name or display name is too long")
+    if package_format == doubao_mcp.FORMAT:
+        for field, data, prefix in (
+            ("plugin", profile, ""),
+            ("MCP", profile["mcp_server"], "display_"),
+        ):
+            for suffix in ("", "_en"):
+                validate_display(
+                    data.get(prefix + "name" + suffix),
+                    data.get(prefix + "description" + suffix),
+                    field + suffix,
+                )
+        for name in (
+            profile["id"],
+            doubao_mcp.SERVER,
+            *(item["name"] for item in profile["skills"]),
+        ):
+            if not re.fullmatch(r"[a-z0-9-]{1,63}", name):
+                raise ValueError(f"Invalid Doubao technical name: {name}")
+        if (
+            len(profile["privacy_policy_url"].encode()) > 1024
+            or "#" in profile["privacy_policy_url"]
+        ):
+            raise ValueError("Invalid Doubao privacy_policy_url")
+
+
+def display_fields(data: dict, prefix: str, *, bilingual: bool) -> dict:
+    fields = {
+        "displayName": {"zh": data[prefix + "name"]},
+        "displayDescription": {"zh": data[prefix + "description"]},
+    }
+    if bilingual:
+        fields["displayName"]["en"] = data[prefix + "name_en"]
+        fields["displayDescription"]["en"] = data[prefix + "description_en"]
+    return fields
 
 
 def render_plugin(profile: dict, version: str) -> dict:
-    extension = {
-        "displayName": {"zh": profile["name"]},
-        "displayDescription": {"zh": profile["description"]},
-        "icon": ICON_PATH,
-    }
+    bilingual = profile["package_format"] == doubao_mcp.FORMAT
+    extension = {**display_fields(profile, "", bilingual=bilingual), "icon": ICON_PATH}
     if profile["package_format"] in PRIVACY_FORMATS:
         extension["privacyPolicyUrl"] = profile["privacy_policy_url"]
-    if profile["package_format"] == doubao_mcp.FORMAT:
-        extension["mcpServers"] = doubao_mcp.display(profile["mcp_server"])
+    if profile["package_format"] in doubao_mcp.FORMATS:
+        extension["mcpServers"] = {
+            doubao_mcp.SERVER: display_fields(
+                profile["mcp_server"], "display_", bilingual=bilingual
+            )
+        }
     return {
         "name": profile["id"],
         "version": version,
@@ -176,6 +251,18 @@ def parse_frontmatter(text: str) -> dict[str, str]:
     return fields
 
 
+def validate_skill_links(path: Path, skill_root: Path, text: str) -> None:
+    for match in LOCAL_LINK.finditer(text):
+        target = match.group(1).split("#", 1)[0]
+        if not target or target.startswith(("https://", "http://")):
+            continue
+        resolved = (path.parent / target).resolve()
+        if not resolved.is_relative_to(skill_root) or not resolved.is_file():
+            raise ValueError(
+                f"Invalid Doubao skill reference in {path.relative_to(skill_root)}: {target}"
+            )
+
+
 def validate_package(
     root: Path,
     profile: dict,
@@ -218,6 +305,14 @@ def validate_package(
         if not skill_file.is_file():
             raise ValueError(f"Doubao skill is missing SKILL.md: {name}")
         fields = parse_frontmatter(skill_file.read_text(encoding="utf-8"))
+        if profile["package_format"] == doubao_mcp.FORMAT:
+            validate_display(
+                fields.get("metadata.display_name"),
+                fields.get("metadata.display_description"),
+                name,
+            )
+            if len(fields.get("description", "").encode()) > 1024:
+                raise ValueError(f"Doubao skill description exceeds 1024 bytes: {name}")
         source = source_frontmatter[name]
         expected = {
             "name": name,
@@ -240,8 +335,9 @@ def validate_package(
     files = [path for path in paths if path.is_file()]
     if len(files) > MAX_ENTRIES:
         raise ValueError("Doubao plugin exceeds 1024 ZIP entries")
-    if sum(path.stat().st_size for path in files) > MAX_PACKAGE_BYTES:
-        raise ValueError("Doubao plugin exceeds 16 MiB uncompressed")
+    limit = expanded_limit(profile)
+    if sum(path.stat().st_size for path in files) > limit:
+        raise ValueError(f"Doubao plugin exceeds {limit} bytes uncompressed")
     for path in files:
         if path.stat().st_size > MAX_FILE_BYTES:
             raise ValueError(
@@ -253,6 +349,13 @@ def validate_package(
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
+        if profile["package_format"] == doubao_mcp.FORMAT:
+            if INTERNAL_ADDRESS.search(text):
+                raise ValueError(
+                    f"Doubao package contains a private address: {path.relative_to(root)}"
+                )
+            if path.name == "SKILL.md" and path.parent.parent == skills_root:
+                validate_skill_links(path, path.parent, text)
         if any(pattern.search(text) for pattern in doubao_legacy.LEAK_PATTERNS):
             raise ValueError(
                 f"Doubao package contains a local path or private address: {path.relative_to(root)}"
@@ -261,7 +364,7 @@ def validate_package(
             raise ValueError(
                 f"Doubao package contains template residue: {path.relative_to(root)}"
             )
-    if profile["package_format"] == doubao_mcp.FORMAT:
+    if profile["package_format"] in doubao_mcp.FORMATS:
         doubao_mcp.validate_connection(root, profile)
     elif (root / "mcp.json").exists():
         raise ValueError("Unexpected MCP connection in a skill-only Doubao plugin")
@@ -294,7 +397,7 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
         + "\n",
         encoding="utf-8",
     )
-    uses_mcp = profile["package_format"] == doubao_mcp.FORMAT
+    uses_mcp = profile["package_format"] in doubao_mcp.FORMATS
     if uses_mcp:
         (stage_dir / "mcp.json").write_bytes(
             doubao_mcp.connection(profile["mcp_server"])
@@ -319,10 +422,14 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
             if not guide.is_file():
                 raise ValueError("Doubao MCP platform access guide is missing")
             access = guide.read_bytes()
-            selected = doubao_mcp.creator_files(expected, access)
+            selected = doubao_mcp.creator_files(
+                expected, access, package_format=profile["package_format"]
+            )
             for path in expected.keys() - selected.keys():
                 (destination / path).unlink()
-            (destination / doubao_mcp.ACCESS).write_bytes(access)
+            for path, data in selected.items():
+                if data != expected[path]:
+                    (destination / path).write_bytes(data)
             expected = selected
             variant["platform_access_sha256"] = content_hash(access)
         assert_contents_equal(
@@ -344,7 +451,7 @@ def build_doubao_artifact(channel: str, context: BuildContext) -> dict:
     validate_package(stage_dir, profile, source_frontmatter, context.version)
     archive = context.artifacts / channel / f"{root_name}.zip"
     write_zip(stage_dir, archive, "")
-    validate_archive_limits(archive)
+    validate_archive_limits(archive, limit=expanded_limit(profile))
     return {
         "directory": context.record_path(stage_dir),
         "tree_sha256": tree_hash(stage_dir),
@@ -383,7 +490,7 @@ def verify_doubao_artifact(
             artifact, release_dir, skill, source_commit, canonical
         )
     validate_profile(profile)
-    uses_mcp = profile["package_format"] == doubao_mcp.FORMAT
+    uses_mcp = profile["package_format"] in doubao_mcp.FORMATS
     if uses_mcp:
         if (
             artifact.get("transport") != "mcp-oauth"
@@ -432,7 +539,7 @@ def verify_doubao_artifact(
         if uses_mcp and name == skill["name"]:
             access = (skill_root / doubao_mcp.ACCESS).read_bytes()
             record, source_files = doubao_mcp.verified_creator_variant(
-                record, canonical, access
+                record, canonical, access, package_format=profile["package_format"]
             )
         doubao_legacy.verify_embedded_source_variant(
             skill_root, record, overrides, name
@@ -447,7 +554,7 @@ def verify_doubao_artifact(
     archive = artifact_path(release_dir, artifact["archive"])
     if file_hash(archive) != artifact["archive_sha256"]:
         raise ValueError("doubao archive hash mismatch")
-    validate_archive_limits(archive)
+    validate_archive_limits(archive, limit=expanded_limit(profile))
     verify_zip(archive)
     assert_contents_equal(
         zip_subtree_contents(archive, ""),

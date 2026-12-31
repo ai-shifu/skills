@@ -116,7 +116,7 @@ Inline `===...===` preserves the marked content and position within generated co
 
 MarkdownFlow has no image-specific control-flow primitive. Standard Markdown image syntax and natural-language image instructions have these results:
 
-- `![alt](url)` is ordinary prompt content and may be transformed by the Teaching Agent.
+- Standard Markdown image syntax is ordinary prompt content and may be transformed by the Teaching Agent.
 - A natural-language request for the Teaching Agent to emit an HTML image remains ordinary prompt content. URL lines, descriptions, captions, layout wording, and wording that requests exact preservation have no dedicated parser semantics.
 
 ## Preservation

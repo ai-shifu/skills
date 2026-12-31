@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ai-shifu.local/schemas/course-direction-advisor.v1.json",
+  "$id": "urn:ai-shifu:schemas:course-direction-advisor:v1",
   "title": "Course Direction Advisor Output",
   "type": "object",
   "additionalProperties": false,
