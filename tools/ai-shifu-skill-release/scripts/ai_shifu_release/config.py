@@ -42,6 +42,7 @@ class SkillHubConfig:
 class WorkBuddyConfig:
     template_dir: str = "channels/workbuddy"
     production_mcp_url: str = ""
+    platform_access: str = ""
 
 
 @dataclass(frozen=True)
@@ -197,24 +198,28 @@ def _parse(contents: str, tool_root: Path | None = None) -> ReleaseConfig:
         raise ValueError("channels.skillhub.cli_sha256 must be a SHA-256 digest")
 
     workbuddy = _table(channels["workbuddy"], "channels.workbuddy")
-    url_keys = {"production_mcp_url"} & workbuddy.keys()
-    _keys(workbuddy, {"template_dir", *url_keys}, "channels.workbuddy")
-    workbuddy_urls = {
-        key: validate_https_url(
-            _text(workbuddy, key, "channels.workbuddy"), f"channels.workbuddy.{key}"
-        )
-        for key in url_keys
+    optional = {"platform_access", "production_mcp_url"} & workbuddy.keys()
+    _keys(workbuddy, {"template_dir", *optional}, "channels.workbuddy")
+    workbuddy_values = {
+        key: _text(workbuddy, key, "channels.workbuddy") for key in workbuddy
     }
-    template_dir = _text(workbuddy, "template_dir", "channels.workbuddy")
+    if "production_mcp_url" in workbuddy_values:
+        validate_https_url(
+            workbuddy_values["production_mcp_url"],
+            "channels.workbuddy.production_mcp_url",
+        )
     doubao = _table(channels["doubao"], "channels.doubao")
     _keys(doubao, {"profile", "workspace_dir"}, "channels.doubao")
     profile = _text(doubao, "profile", "channels.doubao")
     workspace_dir = _text(doubao, "workspace_dir", "channels.doubao")
     for location, value in (
-        ("channels.workbuddy.template_dir", template_dir),
+        ("channels.workbuddy.template_dir", workbuddy_values["template_dir"]),
+        ("channels.workbuddy.platform_access", workbuddy_values.get("platform_access")),
         ("channels.doubao.profile", profile),
         ("channels.doubao.workspace_dir", workspace_dir),
     ):
+        if value is None:  # Historical templates had no channel access guide.
+            continue
         _channel_relative(value, location)
         if tool_root is not None:
             channel_path(tool_root / "channels", value)
@@ -223,7 +228,7 @@ def _parse(contents: str, tool_root: Path | None = None) -> ReleaseConfig:
         publisher=publisher,
         clawhub=ClawHubConfig(**clawhub_values),
         skillhub=SkillHubConfig(**skillhub_values),
-        workbuddy=WorkBuddyConfig(template_dir=template_dir, **workbuddy_urls),
+        workbuddy=WorkBuddyConfig(**workbuddy_values),
         doubao=DoubaoConfig(profile=profile, workspace_dir=workspace_dir),
     )
 

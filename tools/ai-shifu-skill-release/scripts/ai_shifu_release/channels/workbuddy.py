@@ -14,10 +14,8 @@ from ai_shifu_release.artifacts import (
     write_zip,
 )
 from ai_shifu_release.channels import BuildContext
-from ai_shifu_release.channels.workbuddy_mcp import (
-    selected_skill_contents,
-    validate_connection,
-)
+from ai_shifu_release.channels.mcp_skill import selected_skill_contents, validate_access
+from ai_shifu_release.channels.workbuddy_mcp import validate_connection
 from ai_shifu_release.config import channel_path
 from ai_shifu_release.skill_metadata import (
     SEMVER,
@@ -255,7 +253,9 @@ def build_workbuddy_artifact(
     root_name = f"workbuddy-ai-shifu-{version}"
     stage_dir = context.artifacts / channel / root_name
     template = channel_path(context.channels, context.config.workbuddy.template_dir)
-    copy_tree(template, stage_dir, ignored={"skills", "build-zip.sh"})
+    copy_tree(
+        template, stage_dir, ignored={"skills", "build-zip.sh", "platform-access.md"}
+    )
     copy_tree(context.channels / "avatars", stage_dir / "avatars")
     stage_plugin_path = stage_dir / ".codebuddy-plugin/plugin.json"
     stage_plugin = json.loads(stage_plugin_path.read_text(encoding="utf-8"))
@@ -283,6 +283,7 @@ def build_workbuddy_artifact(
     production_url = context.config.workbuddy.production_mcp_url
     if expert_version is not None and not production_url:
         raise ValueError("WorkBuddy release requires a configured production MCP URL")
+    variant = {}
     if uses_mcp:
         if production_url:
             mcp_path = stage_dir / ".mcp.json"
@@ -293,8 +294,22 @@ def build_workbuddy_artifact(
             )
         primary = stage_dir / "skills" / context.skill_name
         files = directory_contents(primary)
-        for path in files.keys() - selected_skill_contents(files).keys():
+        access = None
+        if guide_path := context.config.workbuddy.platform_access:
+            guide = channel_path(context.channels, guide_path)
+            if not guide.is_file():
+                raise ValueError("WorkBuddy MCP platform access guide is missing")
+            access = guide.read_bytes()
+            validate_access(access, "WorkBuddy")
+            variant["platform_access_sha256"] = content_hash(access)
+        elif (template / "platform-access.md").exists():
+            raise ValueError("WorkBuddy platform_access is missing from release.toml")
+        selected = selected_skill_contents(files, access=access)
+        for path in files.keys() - selected.keys():
             (primary / path).unlink()
+        for path, data in selected.items():
+            if data != files[path]:
+                (primary / path).write_bytes(data)
     companions = {}
     for name in names:
         if name == context.skill_name:
@@ -325,7 +340,7 @@ def build_workbuddy_artifact(
         "embedded_skill_root": f"{root_name}/skills/{context.skill_name}",
         "frontmatter_overrides": overrides,
         "companion_skills": companions,
+        **variant,
         **({"transport": "mcp-oauth"} if uses_mcp else {}),
         **({"mcp_url": production_url} if uses_mcp and production_url else {}),
-
     }

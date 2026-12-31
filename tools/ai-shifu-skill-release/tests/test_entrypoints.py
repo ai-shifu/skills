@@ -105,14 +105,27 @@ class ReleaseEntrypointTest(unittest.TestCase):
                     prefix + "overrides/course_workspace.py", zip_file.namelist()
                 )
                 skill_root = prefix + "skills/ai-shifu-course-creator/"
-                self.assertNotIn(skill_root + "scripts/shifu-cli.py", zip_file.namelist())
+                self.assertNotIn(
+                    skill_root + "scripts/shifu-cli.py", zip_file.namelist()
+                )
                 packaged = zip_file.read(skill_root + "SKILL.md").decode()
                 self.assertEqual(
                     packaged.split("\n---\n", 1)[1],
                     self.fixture.source_skill_text.split("\n---\n", 1)[1],
                 )
+                guide = zip_file.read(skill_root + "references/platform-access.md")
+                self.assertEqual(
+                    guide,
+                    (
+                        self.fixture.workbuddy_config.parents[1] / "platform-access.md"
+                    ).read_bytes(),
+                )
+                self.assertEqual(
+                    hashlib.sha256(guide).hexdigest(),
+                    artifact["platform_access_sha256"],
+                )
+                self.assertNotIn(prefix + "platform-access.md", zip_file.namelist())
                 for file in (
-                    "references/platform-access.md",
                     "references/mcp-reference.md",
                     "scripts/requirements.txt",
                 ):

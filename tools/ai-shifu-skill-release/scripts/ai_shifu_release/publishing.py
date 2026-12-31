@@ -7,12 +7,14 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
 from . import config as release_config
-from .artifacts import artifact_path
+from . import source
+from .artifacts import artifact_path, file_hash
 from .channels import doubao_mcp
 from .release_state import ReleaseContext, ReleaseReport
 
@@ -330,16 +332,62 @@ class ManualPublisher:
             artifact = self.release.metadata["artifacts"]["doubao"]
             profile = json.loads(artifact["source_profile_json"])
             if profile.get("package_format") != doubao_mcp.FORMAT:
-                raise ValueError("Doubao submission requires a bilingual plugin profile")
-            if artifact.get("transport") == "mcp-oauth":
-                doubao_mcp.verify_manual_source(
-                    artifact, self.release.source_repository, self.release.source_commit
+                raise ValueError(
+                    "Doubao submission requires a bilingual plugin profile"
                 )
+        artifacts = self.release.metadata["artifacts"]
+        # The source commit establishes which guides are required, even if the
+        # local release record is missing its transport or guide digest.
+        self._verify_manual_sources({target: artifacts[target] for target in targets})
         results = {
             target: self._base_result(target, "pending_manual") for target in targets
         }
         self.report.update(results)
         return results
+
+    def _verify_manual_sources(self, native: dict) -> None:
+        """Compare both native guides with the same pinned checkout before upload."""
+        with tempfile.TemporaryDirectory(prefix="manual-source-") as temporary:
+            repo = Path(temporary) / "repo"
+            channels = Path(temporary) / "channels"
+            commit = self.release.source_commit
+            source.fetch_source(self.release.source_repository, repo, commit)
+            settings = release_config.load_from_source(repo, commit)
+            source.export_tree(
+                repo, commit, f"{release_config.SOURCE_TOOL_PATH}/channels", channels
+            )
+            if "doubao" in native:
+                artifact = native["doubao"]
+                profile = release_config.channel_path(channels, settings.doubao.profile)
+                if profile.read_bytes() != artifact["source_profile_json"].encode():
+                    raise ValueError(
+                        "Doubao MCP profile differs from the source commit"
+                    )
+                creator = json.loads(artifact["source_profile_json"])["primary_skill"]
+                record = artifact["embedded_skills"][creator]
+                guide = profile.with_name("platform-access.md")
+                if (
+                    not guide.is_file()
+                    or file_hash(guide) != record["platform_access_sha256"]
+                ):
+                    raise ValueError("Doubao MCP guide differs from the source commit")
+            if "workbuddy" in native:
+                path = settings.workbuddy.platform_access
+                if path:
+                    guide = release_config.channel_path(channels, path)
+                    expert = native["workbuddy"]
+                    if (
+                        expert.get("transport") != "mcp-oauth"
+                        or not guide.is_file()
+                        or file_hash(guide) != expert.get("platform_access_sha256")
+                    ):
+                        raise ValueError(
+                            "WorkBuddy MCP guide differs from the source commit"
+                        )
+                elif "platform_access_sha256" in native["workbuddy"]:
+                    raise ValueError(
+                        "Unexpected WorkBuddy MCP guide for historical release"
+                    )
 
     def record(
         self, target: str, status: str, *, url: str = "", note: str = ""

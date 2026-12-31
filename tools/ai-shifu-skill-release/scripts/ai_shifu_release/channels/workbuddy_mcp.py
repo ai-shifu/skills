@@ -3,22 +3,9 @@
 import json
 from urllib.parse import urlsplit
 
+from .mcp_skill import REQUIRED_MCP_FILES
+
 CREATOR = "ai-shifu-course-creator"
-CLI_ONLY = {
-    "AGENTS.md",
-    "references/authentication.md",
-    "references/cli/cli-reference.md",
-}
-LOCAL_SCRIPTS = {
-    "scripts/course_workspace.py",
-    "scripts/image_preparation.py",
-    "scripts/requirements.txt",
-}
-REQUIRED_MCP_FILES = {
-    "references/platform-access.md",
-    "references/mcp-reference.md",
-    *LOCAL_SCRIPTS,
-}
 REJECTED = (
     "must press the approve button there themselves",
     "ask the user to finish approving",
@@ -29,17 +16,6 @@ REJECTED = (
     "手动打开授权链接",
     "请复制令牌",
 )
-
-
-def selected_skill_contents(files: dict[str, bytes]) -> dict[str, bytes]:
-    """Keep the shared and MCP files verbatim in the native expert package."""
-    return {
-        path: content
-        for path, content in files.items()
-        if path not in CLI_ONLY
-        and not path.startswith(".env")
-        and (not path.startswith("scripts/") or path in LOCAL_SCRIPTS)
-    }
 
 
 def validate_connection(

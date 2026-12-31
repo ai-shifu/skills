@@ -88,7 +88,7 @@ Read `$RELEASE_DIR/release.json` and report:
 - The release ID and recorded SHA-256.
 - The source repository, source commit, and skill version.
 - Paths, versions, and hashes for ClawHub, SkillHub, WorkBuddy and Doubao.
-- Source-body consistency across channels. For Doubao, report the embedded source manifests, display metadata, plugin version management, and static package validation. For an MCP package, also check the recorded endpoint, native connection, creator file selection and Doubao access guide. Retain the recorded format for older releases.
+- Source-body consistency across channels. For Doubao, report the embedded source manifests, display metadata, plugin version management, and static package validation. For an MCP package, also check the recorded endpoint, native connection, creator file selection, channel access guide and references in the packaged Skills. Retain the recorded format for older releases.
 - Whether the builder's enclosing worktree had uncommitted changes, or whether provenance was unavailable.
 
 If the user only requested packaging, stop here.
