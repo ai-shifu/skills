@@ -68,7 +68,10 @@ class ConfigValidationTest(unittest.TestCase):
         ]
         for section, fields in sections:
             for field in fields:
-                if (section, field) == ("workbuddy", "production_mcp_url"):
+                if section == "workbuddy" and field in {
+                    "production_mcp_url",
+                    "platform_access",
+                }:
                     continue
                 with self.subTest(section=section, field=field):
                     candidate = copy.deepcopy(self.values)
@@ -101,6 +104,7 @@ class ConfigValidationTest(unittest.TestCase):
     def test_asset_paths_cannot_escape_the_channels_directory(self) -> None:
         for channel, field in (
             ("workbuddy", "template_dir"),
+            ("workbuddy", "platform_access"),
             ("doubao", "profile"),
             ("doubao", "workspace_dir"),
         ):

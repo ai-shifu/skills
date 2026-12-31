@@ -3,24 +3,23 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
-from ai_shifu_release import config, source
 from ai_shifu_release.artifacts import (
     content_hash,
     directory_contents,
     manifest_tree_hash,
 )
-from ai_shifu_release.channels.workbuddy_mcp import (
+from ai_shifu_release.channels.mcp_skill import (
+    ACCESS,
     REQUIRED_MCP_FILES,
     selected_skill_contents,
+    validate_access,
 )
 
 FORMAT = "plugin-v4"
 FORMATS = ("plugin-v3", FORMAT)
 SERVER = "ai-shifu"
-ACCESS = "references/platform-access.md"
 BROWSER = "references/open-in-app-browser.md"
 
 
@@ -63,23 +62,14 @@ def validate_connection(root: Path, profile: dict) -> None:
         raise ValueError(f"Missing Doubao MCP skill files: {sorted(missing)}")
     if extra := files.keys() - selected_skill_contents(files).keys():
         raise ValueError(f"Unexpected standalone files in Doubao: {sorted(extra)}")
-    if (
-        b"`transport: mcp`" not in files[ACCESS]
-        or b"](mcp-reference.md)" not in files[ACCESS]
-        or b"authentication.md" in files[ACCESS]
-        or b"cli-reference.md" in files[ACCESS]
-    ):
-        raise ValueError("Doubao platform access must select MCP")
+    validate_access(files[ACCESS], "Doubao")
 
 
 def creator_files(
     files: dict[str, bytes], access: bytes, *, package_format: str
 ) -> dict[str, bytes]:
     """Share the native hosts' local helpers, with a Doubao-specific access guide."""
-    selected = selected_skill_contents(files)
-    if ACCESS not in selected:
-        raise ValueError("Missing platform access reference in source skill")
-    selected[ACCESS] = access
+    selected = selected_skill_contents(files, access=access)
     if package_format == FORMAT and BROWSER in selected:
         # Keep the shared browser workflow and only the applicable host row.
         before, heading, rest = selected[BROWSER].partition(
@@ -98,29 +88,6 @@ def creator_files(
         )
         selected[BROWSER] = before + heading + table + separator + after
     return selected
-
-
-def verify_manual_source(artifact: dict, repository: str, commit: str) -> None:
-    """Check the channel-specific instructions independently of the local manifest."""
-    with tempfile.TemporaryDirectory(prefix="doubao-source-") as temporary:
-        repo = Path(temporary) / "repo"
-        channels = Path(temporary) / "channels"
-        source.fetch_source(repository, repo, commit)
-        settings = config.load_from_source(repo, commit)
-        source.export_tree(
-            repo, commit, f"{config.SOURCE_TOOL_PATH}/channels", channels
-        )
-        profile = config.channel_path(channels, settings.doubao.profile)
-        if profile.read_bytes() != artifact["source_profile_json"].encode("utf-8"):
-            raise ValueError("Doubao MCP profile differs from the source commit")
-        creator = json.loads(artifact["source_profile_json"])["primary_skill"]
-        record = artifact["embedded_skills"][creator]
-        guide = profile.with_name("platform-access.md")
-        if (
-            not guide.is_file()
-            or content_hash(guide.read_bytes()) != record["platform_access_sha256"]
-        ):
-            raise ValueError("Doubao MCP guide differs from the source commit")
 
 
 def verified_creator_variant(

@@ -5,12 +5,11 @@ import unittest
 from pathlib import Path
 
 from ai_shifu_release.artifacts import directory_contents
-from ai_shifu_release.channels.workbuddy_mcp import (
-    CREATOR,
+from ai_shifu_release.channels.mcp_skill import (
     REQUIRED_MCP_FILES,
     selected_skill_contents,
-    validate_connection,
 )
+from ai_shifu_release.channels.workbuddy_mcp import CREATOR, validate_connection
 from ai_shifu_release.config import load
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -21,7 +20,9 @@ CHANNEL = TOOL / "channels/workbuddy"
 class NativeConnectionTests(unittest.TestCase):
     def test_source_and_host_auth_guidance_are_independent(self):
         source = directory_contents(ROOT / "skills" / CREATOR)
-        output = selected_skill_contents(source)
+        guide = (CHANNEL / "platform-access.md").read_bytes()
+        output = selected_skill_contents(source, access=guide)
+        self.assertEqual(guide, output["references/platform-access.md"])
         self.assertIn("scripts/shifu-cli.py", source)
         self.assertNotIn("scripts/shifu-cli.py", output)
         self.assertIn("references/authentication.md", source)

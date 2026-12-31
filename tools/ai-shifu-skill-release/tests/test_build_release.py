@@ -112,6 +112,79 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
         ):
             verification.verify(release_dir)
 
+    def test_workbuddy_manual_plan_checks_rehashed_guide_against_commit(self) -> None:
+        from ai_shifu_release.publishing import ManualPublisher
+        from ai_shifu_release.release_state import ReleaseContext
+
+        release = self.build()
+        report_path = release / "release.json"
+        report = json.loads(report_path.read_text())
+        artifact = report["artifacts"]["workbuddy"]
+        root = self.extract_workbuddy(release, "changed-guide")
+        guide = root / "skills/ai-shifu-course-creator/references/platform-access.md"
+        guide.write_text(guide.read_text() + "Changed instructions.\n")
+        archive = release / artifact["archive"]
+        artifacts.write_zip(root, archive, root.name)
+        artifact["sha256"] = artifacts.file_hash(archive)
+        report["release_sha256"] = artifacts.release_hash(
+            [
+                digest
+                for channel in artifacts.CHANNEL_ORDER
+                for digest in artifacts.artifact_hashes(report["artifacts"][channel])
+            ]
+        )
+        report_path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(
+            ValueError, "WorkBuddy MCP platform access guide differs"
+        ):
+            verification.verify(release)
+        artifact["platform_access_sha256"] = artifacts.file_hash(guide)
+        report_path.write_text(json.dumps(report))
+        publisher = ManualPublisher(ReleaseContext.load(release))
+        with self.assertRaisesRegex(
+            ValueError, "WorkBuddy MCP guide differs from the source commit"
+        ):
+            publisher.plan(("workbuddy",))
+
+    def test_workbuddy_guide_is_pinned_and_required(self) -> None:
+        guide = self.workbuddy_config.parents[1] / "platform-access.md"
+        original = guide.read_bytes()
+        guide.unlink()
+        root = self.extract_workbuddy(self.build(), "committed-guide")
+        access = "skills/ai-shifu-course-creator/references/platform-access.md"
+        self.assertEqual((root / access).read_bytes(), original)
+        self.git("add", str(guide.relative_to(self.source_repo)))
+        self.git("commit", "-m", "missing guide")
+        with self.assertRaisesRegex(
+            ValueError, "WorkBuddy MCP platform access guide is missing"
+        ):
+            self.build()
+
+    def test_historical_workbuddy_keeps_original_access_guide(self) -> None:
+        guide = self.workbuddy_config.parents[1] / "platform-access.md"
+        guide.unlink()
+        self.release_config.write_text(
+            "".join(
+                line
+                for line in self.release_config.read_text().splitlines(keepends=True)
+                if not line.startswith("platform_access =")
+            )
+        )
+        self.git("add", "tools")
+        self.git("commit", "-m", "historical native expert")
+        release = self.build()
+        artifact = json.loads((release / "release.json").read_text())["artifacts"][
+            "workbuddy"
+        ]
+        self.assertNotIn("platform_access_sha256", artifact)
+        root = self.extract_workbuddy(release, "historical")
+        access = "references/platform-access.md"
+        self.assertEqual(
+            (root / "skills/ai-shifu-course-creator" / access).read_bytes(),
+            (self.skill / access).read_bytes(),
+        )
+        verification.verify(release)
+
     def test_workbuddy_rejects_invalid_or_duplicate_skill_references(self) -> None:
         for references in (
             ["./skills/../outside"],
@@ -188,9 +261,15 @@ class BuildReleaseTest(ReleaseFixture, unittest.TestCase):
                 self.assertIn(b"mcp-reference.md", guide)
                 self.assertNotIn(b"authentication.md", guide)
                 self.assertNotIn(b"cli-reference.md", guide)
-                self.assertNotIn(f"{expected_root}/skills/ai-shifu-course-creator/.env.example",archive.namelist())
-                config=json.loads(archive.read(f"{expected_root}/.mcp.json"))
-                self.assertEqual(config["mcpServers"]["ai-shifu"]["x-workbuddy"]["auth"],{"type":"oauth"})
+                self.assertNotIn(
+                    f"{expected_root}/skills/ai-shifu-course-creator/.env.example",
+                    archive.namelist(),
+                )
+                config = json.loads(archive.read(f"{expected_root}/.mcp.json"))
+                self.assertEqual(
+                    config["mcpServers"]["ai-shifu"]["x-workbuddy"]["auth"],
+                    {"type": "oauth"},
+                )
             self.assertEqual(skill_file, expected_plugin)
             # Plugin versions follow SKILL.md; the repository stores no version of its own.
             self.assertEqual(report["artifacts"][channel]["version"], "1.2.3")

@@ -3,24 +3,9 @@
 import json
 from urllib.parse import urlsplit
 
+from .mcp_skill import REQUIRED_MCP_FILES
+
 CREATOR = "ai-shifu-course-creator"
-ACCESS = "references/platform-access.md"
-CLI_SECTION = b"\n## Standalone CLI\n"
-CLI_ONLY = {
-    "AGENTS.md",
-    "references/authentication.md",
-    "references/cli/cli-reference.md",
-}
-LOCAL_SCRIPTS = {
-    "scripts/course_workspace.py",
-    "scripts/image_preparation.py",
-    "scripts/requirements.txt",
-}
-REQUIRED_MCP_FILES = {
-    ACCESS,
-    "references/mcp-reference.md",
-    *LOCAL_SCRIPTS,
-}
 REJECTED = (
     "must press the approve button there themselves",
     "ask the user to finish approving",
@@ -31,26 +16,6 @@ REJECTED = (
     "手动打开授权链接",
     "请复制令牌",
 )
-
-
-def selected_skill_contents(files: dict[str, bytes]) -> dict[str, bytes]:
-    """Select the MCP guide and its dependencies from the pinned source."""
-    selected = {
-        path: content
-        for path, content in files.items()
-        if path not in CLI_ONLY
-        and not path.startswith(".env")
-        and (not path.startswith("scripts/") or path in LOCAL_SCRIPTS)
-    }
-    # Older releases predate the standalone section and retain their original bytes.
-    if ACCESS in selected and CLI_SECTION in selected[ACCESS]:
-        selected[ACCESS] = selected[ACCESS].split(CLI_SECTION, 1)[0]
-        for path in CLI_ONLY:
-            if path.removeprefix("references/").encode() in selected[ACCESS]:
-                raise ValueError(
-                    f"WorkBuddy access guide references excluded file: {path}"
-                )
-    return selected
 
 
 def validate_connection(
