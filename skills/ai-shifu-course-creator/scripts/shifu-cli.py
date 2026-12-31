@@ -3586,7 +3586,7 @@ def build_parser():
     p.add_argument("--scene",
                    help="Comma-separated usage_scene codes, e.g. 1202,1203 "
                         "(1202 preview / 1203 learn / 1204 tryout / 1205 publish / "
-                        "1206 profile / 1207 gateway / 1208 system). "
+                        "1206 profile / 1207 gateway / 1208 system / 1209 debug in the editor). "
                         "1201 is a legacy filter for tryout on updated servers.")
     p.add_argument("--usage-type", dest="usage_type",
                    help="Comma-separated usage_type codes, e.g. 1101,1102 "

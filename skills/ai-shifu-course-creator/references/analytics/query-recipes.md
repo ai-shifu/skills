@@ -259,7 +259,9 @@ Returns `summary` (total credits, distinct users / progress records, wallet crea
 
 Updated servers use `1203` for the learning scene. Older servers use it for a broader production group. Check the [limits of historical scene labels](tables.md#credit-usage-scenes) before attributing spend to learners, even after an upgrade.
 
-For previews and settings tryouts together, pass `{"usage_scene": [1202, 1204]}` or use `--scene 1202,1204` with the CLI. Combine with `--start` and `--end` to scope a window.
+For editor debugging, use `{"usage_scene": [1209]}` or `--scene 1209`. For course previews alone, use `--scene 1202`. See the [historical scene limits](tables.md#credit-usage-scenes) for older simulations.
+
+For course previews and settings tryouts together, pass `{"usage_scene": [1202, 1204]}` or use `--scene 1202,1204` with the CLI. Combine with `--start` and `--end` to scope a window.
 
 ### Recipe 11 — Teaching Agent usage vs TTS usage
 

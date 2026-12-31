@@ -156,7 +156,8 @@ cannot establish the price, the payer or whether a charge occurred.
 | Code | Scene | Meaning |
 | --- | --- | --- |
 | `1203` | `learn` | Learning, listening or asking questions in a course |
-| `1202` | `preview` | Previewing a course, including editor voice previews |
+| `1202` | `preview` | Previewing the course as a learner |
+| `1209` | `debug` | Running the lesson simulation in the editor, including its audio |
 | `1204` | `tryout` | Testing questions or voices in course settings |
 | `1205` | `publish` | Generating content for publication |
 | `1206` | `profile` | Collecting or updating learner profiles |
@@ -170,6 +171,9 @@ rows may still return `1201` (debug) or use `1203` for a broader production
 group. Credit detail can recover historical scenes from producer metadata
 where available.
 
+The editor's Debug action now records `1209`. An old `1201` label does
+not identify this action. Earlier lesson simulations can remain in `1202`
+alongside course previews. Avoid claiming a complete historical split.
 Even on an updated server, older editor voice previews using published
 settings can remain in `1203`. Report this total as spend classified as
 learning. For historical periods, explain that it can include those previews.
