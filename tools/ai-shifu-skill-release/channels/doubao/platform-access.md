@@ -6,7 +6,7 @@ Doubao manages sign-in, consent and credentials. If the connection is unavailabl
 
 Keep the same site and account throughout the task. Clarify any mismatch with the requested site or account before proceeding. Topic selection, local authoring and builds, read-only review of supplied content and reports from supplied data do not require an AI-Shifu connection.
 
-Before any write or charge, show the user the target account, course, intended changes, publication status and any known cost. Wait for explicit confirmation of those actions, including automatic draft saves and default publication. A single confirmation can cover the listed actions. Ask again if the scope or cost changes. After a timeout, read back the result before retrying. If the outcome is uncertain, stop and report it.
+Apply the [Doubao confirmation rule](../SKILL.md#automatic-platform-updates) before calling a tool that writes data or incurs a charge. After a timeout, read back the result before retrying. If the outcome is uncertain, stop and report it.
 
 Before sending generated text or images to AI-Shifu, check for fraud, violence, sexual content, prohibited political or regional content and intellectual property violations. Stop on unsafe content or a service moderation refusal. Offer a safe revision.
 

@@ -20,6 +20,8 @@ contains skill-discovery cases.
 
 ## Run a Scenario
 
+Run scenarios that expect automatic writes without upload or synchronization confirmation on a non-Doubao host. For Doubao, evaluate the platform actions against [Automatic Platform Updates](../SKILL.md#automatic-platform-updates) separately from teaching-design approval.
+
 1. Record the scenario ID, skill revision or snapshot, model, host, available
    tools, and input fixtures. Start a fresh executor session with that skill and
    the scenario's `prompt`. Keep evaluation criteria, future teacher messages,

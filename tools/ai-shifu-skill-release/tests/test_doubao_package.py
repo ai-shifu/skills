@@ -133,6 +133,12 @@ class DoubaoPackageTest(unittest.TestCase):
         ):
             self.assertNotIn(path, files)
         self.assertEqual(files["references/platform-access.md"], access)
+        self.assertIn(b"](../SKILL.md#automatic-platform-updates)", access)
+        updates = files["SKILL.md"].split(b"## Automatic Platform Updates", 1)[1]
+        updates = updates.split(b"## Full-Course Creation Outcome", 1)[0]
+        self.assertIn(b"**Doubao only.**", updates)
+        self.assertIn(b"automatic draft saves and default publication", updates)
+        self.assertIn(b"Wait for explicit confirmation", updates)
 
     def test_current_profile_requires_an_https_privacy_policy(self) -> None:
         profile = self.profile.copy()
