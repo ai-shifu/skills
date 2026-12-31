@@ -4,11 +4,11 @@ Collect only what is needed to diagnose teaching quality for one course, and kee
 
 ## Required References
 
-For live AI-Shifu data, use these current capability and policy references:
+For live AI-Shifu data, load the `ai-shifu-course-creator` skill and read these files within that skill:
 
-1. `../../ai-shifu-course-creator/SKILL.md`
-2. `../../ai-shifu-course-creator/references/platform-access.md`
-3. `../../ai-shifu-course-creator/references/analytics/guide.md`
+1. `SKILL.md`
+2. `references/platform-access.md`
+3. `references/analytics/guide.md`
 
 For supplied or synthetic input, no external reference is required; the privacy and normalization rules in this file still apply.
 

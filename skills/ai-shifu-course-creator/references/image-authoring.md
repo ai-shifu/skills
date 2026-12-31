@@ -27,7 +27,7 @@ Choose one form after the visual intent is known:
 
 | Authoring intent | Form |
 | --- | --- |
-| Display the uploaded image without layout customization | `![informative alt](url)` on its own line |
+| Display the uploaded image without layout customization | Put a Markdown image on its own line. Use informative alt text in square brackets and the uploaded image URL in parentheses. |
 | Control width, alignment, caption, or multi-image layout | A natural-language HTML-view instruction |
 
 For fixed display, write informative alt text.

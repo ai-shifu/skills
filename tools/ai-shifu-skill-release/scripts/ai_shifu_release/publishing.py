@@ -328,6 +328,9 @@ class ManualPublisher:
         self.release.assert_remote_main(self.runner)
         if "doubao" in targets:
             artifact = self.release.metadata["artifacts"]["doubao"]
+            profile = json.loads(artifact["source_profile_json"])
+            if profile.get("package_format") != doubao_mcp.FORMAT:
+                raise ValueError("Doubao submission requires a bilingual plugin profile")
             if artifact.get("transport") == "mcp-oauth":
                 doubao_mcp.verify_manual_source(
                     artifact, self.release.source_repository, self.release.source_commit

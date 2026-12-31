@@ -193,11 +193,12 @@ class CourseCreatorReferenceTests(unittest.TestCase):
             / "data-collection.md"
         )
         content = report_reference.read_text(encoding="utf-8")
-        self.assertIn("ai-shifu-course-creator/references/analytics/guide.md", content)
-        self.assertNotIn("ai-shifu-course-creator/references/analytics/workflow.md", content)
-        for target in re.findall(r"`([^`]+\.md(?:#[^`]+)?)`", content):
-            if "ai-shifu-course-creator/" in target:
-                self.assert_target_exists(report_reference, target)
+        required = content.split("## Required References", 1)[1].split("## Ownership Boundary", 1)[0]
+        self.assertIn("`ai-shifu-course-creator`", required)
+        self.assertIn("`references/analytics/guide.md`", required)
+        self.assertNotIn("references/analytics/workflow.md", content)
+        for target in re.findall(r"`([^`]+\.md(?:#[^`]+)?)`", required):
+            self.assert_target_exists(SKILL_ROOT / "SKILL.md", target)
 
     def assert_no_removed_coordinator_targets(self, source: Path, content: str):
         removed_paths = {

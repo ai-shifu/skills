@@ -28,7 +28,7 @@ class DoubaoPackageTest(unittest.TestCase):
         self.assertEqual(manifest["version"], "1.2.3")
         self.assertEqual(
             manifest["extensions"]["com.doubao"]["displayName"],
-            {"zh": "AI师傅教学专家"},
+            {"zh": "AI 师傅教学专家", "en": "AI-Shifu Teaching Expert"},
         )
         self.assertEqual(
             manifest["extensions"]["com.doubao"]["icon"],
@@ -43,8 +43,45 @@ class DoubaoPackageTest(unittest.TestCase):
         )
         services = manifest["extensions"]["com.doubao"]["mcpServers"]
         self.assertEqual(set(services), {"ai-shifu"})
-        self.assertEqual(services["ai-shifu"]["displayName"], {"zh": "AI师傅课程服务"})
+        self.assertEqual(
+            services["ai-shifu"]["displayName"],
+            {"zh": "AI 师傅课程服务", "en": "AI-Shifu Course Service"},
+        )
         self.assertIn("授权", services["ai-shifu"]["displayDescription"]["zh"])
+
+    def test_rejects_invalid_bilingual_display_fields(self) -> None:
+        for key in (
+            "name_en",
+            "description_en",
+            "display_name_en",
+            "display_description_en",
+        ):
+            for value in (None, " \t", 1, "界" * 342):
+                with self.subTest(key=key, value_type=type(value)):
+                    profile = copy.deepcopy(self.profile)
+                    target = (
+                        profile["mcp_server"] if key.startswith("display_") else profile
+                    )
+                    if value is None:
+                        del target[key]
+                    else:
+                        target[key] = value
+                    with self.assertRaisesRegex(ValueError, "Doubao"):
+                        doubao.validate_profile(profile)
+        for name in (
+            "AI师傅",
+            "师傅2",
+            "AI  师傅",
+            "AI　师傅",
+            "Agentic",
+            "MCP",
+            "CLI",
+            "连接器",
+            "智能体",
+            "界" * 22,
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Doubao"):
+                doubao.validate_profile({**self.profile, "name_en": name})
 
     def test_mcp_requires_a_valid_server_without_credentials(self) -> None:
         with self.assertRaisesRegex(ValueError, "native MCP profile"):
@@ -62,9 +99,18 @@ class DoubaoPackageTest(unittest.TestCase):
                 doubao.validate_profile({**self.profile, "mcp_server": bad})
 
     def test_doubao_preserves_the_shared_course_workflows(self) -> None:
-        source = directory_contents(TOOL_ROOT.parents[1] / "skills" / self.source["name"])
+        source = directory_contents(
+            TOOL_ROOT.parents[1] / "skills" / self.source["name"]
+        )
         access = (TOOL_ROOT / "channels/doubao/platform-access.md").read_bytes()
-        files = doubao_mcp.creator_files(source, access)
+        files = doubao_mcp.creator_files(
+            source, access, package_format=self.profile["package_format"]
+        )
+        self.assertIn(b"Doubao Work", files[doubao_mcp.BROWSER])
+        for host in (b"Codex", b"WorkBuddy", b"Claude Code"):
+            self.assertNotIn(host, files[doubao_mcp.BROWSER])
+        old = doubao_mcp.creator_files(source, access, package_format="plugin-v3")
+        self.assertEqual(old[doubao_mcp.BROWSER], source[doubao_mcp.BROWSER])
         for path in (
             "SKILL.md",
             "references/cli/course-directory-spec.md",
@@ -87,6 +133,12 @@ class DoubaoPackageTest(unittest.TestCase):
         ):
             self.assertNotIn(path, files)
         self.assertEqual(files["references/platform-access.md"], access)
+        self.assertIn(b"](../SKILL.md#automatic-platform-updates)", access)
+        updates = files["SKILL.md"].split(b"## Automatic Platform Updates", 1)[1]
+        updates = updates.split(b"## Full-Course Creation Outcome", 1)[0]
+        self.assertIn(b"**Doubao only.**", updates)
+        self.assertIn(b"automatic draft saves and default publication", updates)
+        self.assertIn(b"Wait for explicit confirmation", updates)
 
     def test_current_profile_requires_an_https_privacy_policy(self) -> None:
         profile = self.profile.copy()
