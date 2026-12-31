@@ -27,6 +27,28 @@ class ReferenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "another.md"):
             validate_references("workbuddy", files, legacy_workbuddy=True)
 
+    def test_setext_headings_share_anchors_with_atx_headings(self):
+        files = {
+            "SKILL.md": b"""---
+name: creator
+---
+[Section](#section) [Again](#section-1) [Next](#next-part)
+
+Section
+-------
+
+# Section
+
+Next
+part
+====
+""",
+        }
+        validate_references("clawhub", files, standalone="creator")
+        files["SKILL.md"] += b"\n[Not a heading](#name-creator)"
+        with self.assertRaisesRegex(ValueError, "missing heading"):
+            validate_references("clawhub", files, standalone="creator")
+
     def test_links_headings_and_examples(self):
         files = {
             "SKILL.md": b"""# Local

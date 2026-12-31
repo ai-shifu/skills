@@ -5,6 +5,7 @@ import re
 RE_HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 # Backtick-fence info strings cannot contain backticks.
 RE_COMMONMARK_FENCE = re.compile(r"^ {0,3}(`{3,}(?![^\r\n]*`)|~{3,})")
+RE_SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 RE_SLUG_STRIP = re.compile(r"[^\w\- ]")
 
 
@@ -59,12 +60,26 @@ def heading_slugs(prose: str) -> set[str]:
     """Collect GitHub heading anchors from prose with code fences already removed."""
     slug_counts: dict[str, int] = {}
     slugs: set[str] = set()
+    paragraph: list[str] = []
+    if prose.startswith("---\n") and "\n---\n" in prose[4:]:
+        prose = prose.split("\n---\n", 1)[1]
     for line in prose.splitlines():
-        m = RE_HEADING.match(line)
-        if not m:
+        if heading := RE_HEADING.match(line):
+            title = heading.group(2)
+        elif RE_SETEXT.fullmatch(line) and paragraph:
+            title = " ".join(paragraph)
+        elif (
+            not line.strip()
+            or line.startswith(("    ", "\t"))
+            or RE_SETEXT.fullmatch(line)
+        ):
+            paragraph.clear()
             continue
-        title = m.group(2).lower()
-        base = RE_SLUG_STRIP.sub("", title).replace(" ", "-")
+        else:
+            paragraph.append(line.strip())
+            continue
+        paragraph.clear()
+        base = RE_SLUG_STRIP.sub("", title.lower()).replace(" ", "-")
         n = slug_counts.get(base, 0)
         slug_counts[base] = n + 1
         slugs.add(base if n == 0 else f"{base}-{n}")
