@@ -31,6 +31,7 @@ from ai_shifu_release.channels.workbuddy import (
     validate_workbuddy_package_contents,
 )
 from ai_shifu_release.channels.workbuddy_mcp import validate_connection
+from ai_shifu_release.references import validate_references
 from ai_shifu_release.skill_metadata import (
     channel_frontmatter_overrides,
     parse_frontmatter,
@@ -127,7 +128,9 @@ def verify_channel_artifact(
             access = None
             if "platform_access_sha256" in artifact:
                 if artifact.get("transport") != "mcp-oauth":
-                    raise ValueError("WorkBuddy MCP connection differs from the release record")
+                    raise ValueError(
+                        "WorkBuddy MCP connection differs from the release record"
+                    )
                 access = package_contents[f"skills/{skill['name']}/{ACCESS}"]
                 if content_hash(access) != artifact["platform_access_sha256"]:
                     raise ValueError(
@@ -171,6 +174,13 @@ def verify_channel_artifact(
             raise ValueError(f"{channel} archive root mismatch")
         archive_contents = zip_subtree_contents(archive, archive_root)
     assert_contents_equal(archive_contents, expected, f"{channel} archive")
+    if channel == "workbuddy":
+        # Earlier native releases shipped the full, byte-verified standalone guide.
+        # Only those two historical missing links are exempt from offline replay.
+        legacy = uses_mcp and "platform_access_sha256" not in artifact
+        validate_references(channel, package_contents, legacy_workbuddy=legacy)
+    else:
+        validate_references(channel, archive_contents, standalone=skill["name"])
     hashes.append(archive_sha)
     return hashes
 

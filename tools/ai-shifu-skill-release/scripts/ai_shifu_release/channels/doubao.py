@@ -24,6 +24,7 @@ from ai_shifu_release.artifacts import (
 )
 from ai_shifu_release.channels import BuildContext, doubao_legacy, doubao_mcp
 from ai_shifu_release.config import channel_path, validate_https_url
+from ai_shifu_release.references import validate_references
 from ai_shifu_release.skill_metadata import (
     build_skill_variant,
     read_skill_document,
@@ -556,9 +557,8 @@ def verify_doubao_artifact(
         raise ValueError("doubao archive hash mismatch")
     validate_archive_limits(archive, limit=expanded_limit(profile))
     verify_zip(archive)
-    assert_contents_equal(
-        zip_subtree_contents(archive, ""),
-        directory_contents(directory),
-        "doubao archive",
-    )
+    contents = zip_subtree_contents(archive, "")
+    assert_contents_equal(contents, directory_contents(directory), "doubao archive")
+    if profile["package_format"] == doubao_mcp.FORMAT:
+        validate_references("doubao", contents)
     return [artifact["tree_sha256"], artifact["archive_sha256"]]

@@ -13,6 +13,18 @@ from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Keep the release tool independently installable while sharing its Markdown rules.
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1] / "tools/ai-shifu-skill-release/scripts")
+)
+try:
+    from ai_shifu_release.markdown import (
+        heading_slugs,
+        markdown_without_fenced_code_or_html_comments,
+    )
+finally:
+    sys.path.pop(0)
+
 RE_KEBAB_CASE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 RE_XML_TAG = re.compile(r"[<>]")
 RE_REF_PATH = re.compile(r"references/[A-Za-z0-9_./-]+\.md")
@@ -21,10 +33,6 @@ RE_MD_ANCHOR_REF = re.compile(
     r"(?P<path>(?:\.\./)*(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md)"
     r"#(?P<anchor>[A-Za-z0-9][A-Za-z0-9-]*)"
 )
-RE_HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
-# Backtick-fence info strings cannot contain backticks.
-RE_COMMONMARK_FENCE = re.compile(r"^ {0,3}(`{3,}(?![^\r\n]*`)|~{3,})")
-RE_SLUG_STRIP = re.compile(r"[^\w\- ]")
 RE_SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 RE_JSON_FENCE = re.compile(
     r"^```json[ \t]*\n(?P<body>.*?)^```[ \t]*$",
@@ -438,84 +446,8 @@ def github_heading_slugs(md_file: Path) -> set[str]:
     one hyphen (no collapsing — "A & B" yields "a--b"), and suffix -1/-2/…
     on duplicate headings. Headings inside fenced code blocks are ignored.
     """
-    slug_counts: dict[str, int] = {}
-    slugs: set[str] = set()
-    in_fence = False
-    fence_character = ""
-    fence_length = 0
-    for line in md_file.read_text(encoding="utf-8").splitlines():
-        fence = RE_COMMONMARK_FENCE.match(line)
-        if fence:
-            marker = fence.group(1)
-            if not in_fence:
-                in_fence = True
-                fence_character = marker[0]
-                fence_length = len(marker)
-            elif (
-                marker[0] == fence_character
-                and len(marker) >= fence_length
-                and not line[fence.end() :].strip()
-            ):
-                in_fence = False
-            continue
-        if in_fence:
-            continue
-        m = RE_HEADING.match(line)
-        if not m:
-            continue
-        title = m.group(2).lower()
-        base = RE_SLUG_STRIP.sub("", title).replace(" ", "-")
-        n = slug_counts.get(base, 0)
-        slug_counts[base] = n + 1
-        slugs.add(base if n == 0 else f"{base}-{n}")
-    return slugs
-
-
-def markdown_without_fenced_code_or_html_comments(content: str) -> str:
-    """Return Markdown prose outside fenced code and closed HTML comments."""
-    content = content.replace("\r\n", "\n").replace("\r", "\n")
-    visible: list[str] = []
-    in_fence = False
-    fence_character = ""
-    fence_length = 0
-    cursor = 0
-
-    while cursor < len(content):
-        newline = content.find("\n", cursor)
-        line_end = len(content) if newline == -1 else newline + 1
-        line = content[cursor:line_end]
-        at_line_start = cursor == 0 or content[cursor - 1] == "\n"
-        fence = RE_COMMONMARK_FENCE.match(line) if at_line_start else None
-        if in_fence:
-            if fence:
-                marker = fence.group(1)
-                if (
-                    marker[0] == fence_character
-                    and len(marker) >= fence_length
-                    and not line[fence.end() :].strip()
-                ):
-                    in_fence = False
-            cursor = line_end
-            continue
-        if fence:
-            marker = fence.group(1)
-            in_fence = True
-            fence_character = marker[0]
-            fence_length = len(marker)
-            cursor = line_end
-            continue
-
-        comment_start = line.find("<!--")
-        if comment_start != -1:
-            comment_end = content.find("-->", cursor + comment_start + 4)
-            if comment_end != -1:
-                visible.append(line[:comment_start])
-                cursor = comment_end + 3
-                continue
-        # Keep unclosed comments visible so they cannot hide later validation.
-        visible.append(line)
-        cursor = line_end
-    return "".join(visible)
+    prose = markdown_without_fenced_code_or_html_comments(md_file.read_text(encoding="utf-8"))
+    return heading_slugs(prose)
 
 
 def validate_anchors(skill_dir: Path, issues: IssueBag) -> None:

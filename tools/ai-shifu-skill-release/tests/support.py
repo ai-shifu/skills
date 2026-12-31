@@ -47,6 +47,7 @@ class ReleaseFixture:
             "slug: body-example\n"
             "displayName: body example\n"
             "version_management: body-example\n"
+            "\n## Automatic Platform Updates\n"
         )
         (self.skill / "SKILL.md").write_text(self.source_skill_text, encoding="utf-8")
         (self.skill / "references").mkdir()
@@ -62,6 +63,21 @@ class ReleaseFixture:
             target = self.skill / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source_skill / relative, target)
+        # The real MCP reference links to the other course capabilities.
+        for relative in (
+            "authentication.md",
+            "cli/cli-reference.md",
+            "analytics/guide.md",
+            "course-management.md",
+            "build-and-import.md",
+        ):
+            reference = self.skill / "references" / relative
+            reference.parent.mkdir(exist_ok=True)
+            reference.write_text("# Guide\n")
+        (self.skill / "references/image-authoring.md").write_text("## Asset Intake\n")
+        (self.skill / "references/course-sync.md").write_text(
+            "## Conflict Convergence\n"
+        )
         (self.skill / "design").mkdir()
         (self.skill / "design/internal.md").write_text("internal\n")
         (self.skill / "evals").mkdir()
